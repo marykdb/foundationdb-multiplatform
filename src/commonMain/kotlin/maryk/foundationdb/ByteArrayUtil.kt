@@ -1,6 +1,9 @@
 package maryk.foundationdb
 
 expect object ByteArrayUtil {
+    /** A shared, zero-length byte array. */
+    val EMPTY_BYTES: ByteArray
+
     fun join(vararg parts: ByteArray): ByteArray
     fun join(interlude: ByteArray?, parts: List<ByteArray>? = null): ByteArray
 

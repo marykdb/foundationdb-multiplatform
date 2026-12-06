@@ -39,7 +39,7 @@ import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 @Deprecated("Tenants were removed in FoundationDB 8.x; this API will be removed in a future release.")
-actual class Tenant internal constructor(internal val handle: NativeTenantHandle, private val name: ByteArray, private val ownerDatabase: Database) : TransactionContext {
+actual class Tenant internal constructor(internal val handle: NativeTenantHandle, private val name: ByteArray, private val ownerDatabase: Database) : TransactionContext, AutoCloseable {
     internal constructor(pointer: CPointer<FDBTenant>, name: ByteArray, database: Database) : this(NativeTenantHandle(pointer), name.copyOf(), database)
 
     actual fun createTransaction(): Transaction = memScoped {
@@ -161,13 +161,14 @@ actual class Tenant internal constructor(internal val handle: NativeTenantHandle
     @ExperimentalBlobGranules
     actual fun flushBlobRange(begin: ByteArray, end: ByteArray, compact: Boolean, version: Long): FdbFuture<Boolean> = flushBlobRange(Range(begin, end), compact, version)
 
-    actual fun close() {
+    actual override fun close() {
         handle.close()
     }
 }
 
 internal class NativeTenantHandle(private val pointer: CPointer<FDBTenant>) {
     private val closed = AtomicInt(0)
+    private val unclosedWarning = NativeUnclosedWarnings.watch("tenant", closed)
     private val activeUses = AtomicInt(0)
 
     fun <T> usePointer(block: (CPointer<FDBTenant>) -> T): T {

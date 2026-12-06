@@ -1,14 +1,18 @@
 package maryk.foundationdb
 
+import maryk.foundationdb.jvm.asJavaEventKeeper
 import maryk.foundationdb.tuple.Tuple
 
 actual class Database internal constructor(
     internal val delegate: com.apple.foundationdb.Database
-) : TransactionContext {
+) : TransactionContext, AutoCloseable {
     actual fun options(): DatabaseOptions = DatabaseOptions(delegate.options())
 
     actual fun createTransaction(): Transaction =
         Transaction(delegate.createTransaction())
+
+    actual fun createTransaction(events: EventKeeper): Transaction =
+        Transaction(delegate.createTransaction(delegate.executor, events.asJavaEventKeeper()))
 
     @Deprecated("Tenants were removed in FoundationDB 8.x; this API will be removed in a future release.")
     actual fun openTenant(tenantName: Tuple): Tenant =
@@ -35,7 +39,7 @@ actual class Database internal constructor(
     @ExperimentalBlobGranules
     actual fun flushBlobRange(begin: ByteArray, end: ByteArray, compact: Boolean, version: Long): FdbFuture<Boolean> = flushBlobRange(Range(begin, end), compact, version)
 
-    actual fun close() {
+    actual override fun close() {
         delegate.close()
     }
 

@@ -6,7 +6,7 @@ Kotlin Multiplatform bindings for [FoundationDB](https://apple.github.io/foundat
 Apple-provided Java and C client libraries so the same typed API surface (transactions, futures, options, tuple utilities,
 etc.) can be used from JVM code as well as native Apple/Linux binaries.
 
-The repository currently tracks FoundationDB **7.3** and is meant for application developers that want:
+The repository tracks FoundationDB **7.4.10** with `ApiVersion.LATEST` set to **740**. It is meant for application developers that want:
 
 - A single, coroutine-friendly API surface shared between JVM and Kotlin/Native targets.
 - Typed transaction, option, range, tuple and directory APIs on JVM and Native.
@@ -25,8 +25,13 @@ Native artifacts built from this checkout require Kotlin 2.5.0 or later.
 
 ## Getting started
 
-The artifacts are published to Maven Central under `io.maryk.foundationdb:foundationdb-multiplatform`. Add the dependency to
-any source set that should talk to FoundationDB:
+The artifacts are published to Maven Central under `io.maryk.foundationdb:foundationdb-multiplatform`.
+The [7.4.10 pre-release](https://github.com/apple/foundationdb/releases/tag/7.4.10)
+is used by the `7.4.10-SNAPSHOT` development build. This client update is separate from a server upgrade.
+If your cluster uses FoundationDB’s RocksDB storage engine, read the upstream rollback matrix before upgrading
+the server: the 7.4.10 RocksDB format cannot be opened by 7.4.9 or 7.4.8. The example below uses the published
+7.3 binding release.
+Add the dependency to any source set that should talk to FoundationDB:
 
 ```kotlin
 kotlin {
@@ -43,8 +48,10 @@ kotlin {
 
 On the JVM the wrapper delegates straight to the official Java bindings. On native targets the project links against the
 C client (`libfdb_c`) that ships with FoundationDB. You must install the FoundationDB client libraries for the host OS
-before running your binaries; the provided scripts under `foundationdb/scripts` install/copy these binaries into
-`foundationdb/bin` (project-local, preferred over system paths).
+before running your binaries. The scripts under `foundationdb/scripts` install them into `foundationdb/bin`;
+the Gradle test tasks prefer this project-local client. When launching a JVM application yourself on macOS, use
+the actual JDK's `bin/java` if relying on `DYLD_LIBRARY_PATH` to select a project-local `libfdb_c.dylib`.
+The system `/usr/bin/java` launcher can discard that override and load an older system client instead.
 
 ### Minimal example
 

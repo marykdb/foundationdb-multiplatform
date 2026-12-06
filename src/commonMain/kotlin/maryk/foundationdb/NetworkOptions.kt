@@ -40,6 +40,8 @@ expect class NetworkOptions {
     fun setTLSCaBytes(value: ByteArray)
     fun setTLSCaPath(value: String)
     fun setTLSPassword(value: String)
+    /** Reject connections to endpoints that do not use TLS. */
+    fun setTLSDisablePlaintextConnection()
     fun setDisableMultiVersionClientApi()
     fun setCallbacksOnExternalThreads()
     fun setExternalClientLibrary(value: String)

@@ -118,14 +118,12 @@ val foundationDbTestLease = gradle.sharedServices.registerIfAbsent("foundationDb
     parameters.pidFile.set(foundationDbTestDirectory.file("fdbserver.pid"))
     parameters.stopScript.set(foundationDbStopScript)
 }
-val foundationDbVersion = "7.3.81"
-val foundationDbJavaVersion = foundationDbVersion
+val foundationDbVersion = providers.fileContents(layout.projectDirectory.file("foundationdb/version.txt")).asText.get().trim()
 val foundationDbNativeDir = layout.buildDirectory.dir("foundationdb")
-val foundationDbApiVersion = 730
-val foundationDbReleaseBranch = foundationDbVersion
+val foundationDbApiVersion = 740
 
 group = "io.maryk.foundationdb"
-version = "7.3.81.1"
+version = "$foundationDbVersion-SNAPSHOT"
 
 extensions.extraProperties["foundationDbVersion"] = foundationDbVersion
 extensions.extraProperties["foundationDbNativeDir"] = foundationDbNativeDir
@@ -171,7 +169,7 @@ val downloadFoundationDbHeaders = tasks.register("downloadFoundationDbHeaders") 
             from(project.tarTree(project.resources.gzip(archive)))
             into(includeDir)
         }
-        val typesHeaderUrl = "https://raw.githubusercontent.com/apple/foundationdb/$foundationDbReleaseBranch/bindings/c/foundationdb/fdb_c_types.h"
+        val typesHeaderUrl = "https://raw.githubusercontent.com/apple/foundationdb/$foundationDbVersion/bindings/c/foundationdb/fdb_c_types.h"
         download(typesHeaderUrl, includeDir.resolve("fdb_c_types.h"))
         val requiredHeaders = listOf("fdb_c.h", "fdb_c_options.g.h", "fdb_c_apiversion.g.h", "fdb.options", "fdb_c_types.h")
         check(requiredHeaders.all { includeDir.resolve(it).isFile }) { "Incomplete FoundationDB $foundationDbVersion headers" }
@@ -265,7 +263,7 @@ kotlin {
         }
         jvmMain {
             dependencies {
-                api("org.foundationdb:fdb-java:$foundationDbJavaVersion")
+                api("org.foundationdb:fdb-java:$foundationDbVersion")
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:$coroutinesVersion")
             }
         }

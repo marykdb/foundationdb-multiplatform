@@ -10,7 +10,7 @@ import java.util.concurrent.ExecutionException
 
 actual class Transaction internal constructor(
     override var delegate: com.apple.foundationdb.Transaction
-) : ReadTransaction(delegate), TransactionContext {
+) : ReadTransaction(delegate), TransactionContext, AutoCloseable {
     private val ownershipLock = Any()
     private var closed = false
     private var retryInFlight = false
@@ -129,7 +129,7 @@ actual class Transaction internal constructor(
     actual fun watch(key: ByteArray): FdbFuture<Unit> =
         delegate.watch(key).mapToFdbFuture { }
 
-    actual fun close() {
+    actual override fun close() {
         val owned = synchronized(ownershipLock) {
             if (closed) return
             closed = true

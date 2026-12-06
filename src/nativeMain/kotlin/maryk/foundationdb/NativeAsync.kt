@@ -41,6 +41,7 @@ private const val SET = 1
 internal class NativeFuture<T>(
     private val pointer: CPointer<FDBFuture>,
     private val onCleanup: () -> Unit = {},
+    private val onResult: ((Result<T>) -> Unit)? = null,
     private val extractor: MemScope.(CPointer<FDBFuture>) -> T
 ) : FdbFuture<T> {
     private val deferred = CompletableDeferred<T>()
@@ -75,6 +76,8 @@ internal class NativeFuture<T>(
                 withContext(NonCancellable) {
                     cleanupNativeFuture(future)
                 }
+                // Event handlers execute after releasing native resources, and cannot change the result.
+                onResult?.let { record -> runCatching { record(outcome) } }
                 outcome.fold(
                     onSuccess = { deferred.complete(it) },
                     onFailure = { deferred.completeExceptionally(it) }

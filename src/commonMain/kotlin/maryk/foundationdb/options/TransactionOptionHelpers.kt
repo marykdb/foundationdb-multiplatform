@@ -49,6 +49,12 @@ sealed interface TransactionOption {
     object BypassUnreadable : TransactionOption { override fun applyTo(sink: TransactionOptionSink) = sink.setBypassUnreadable() }
     object UseGrvCache : TransactionOption { override fun applyTo(sink: TransactionOptionSink) = sink.setUseGrvCache() }
     data class AuthorizationToken(val value: String) : TransactionOption { override fun applyTo(sink: TransactionOptionSink) = sink.setAuthorizationToken(value) }
+    object EnableReplicaConsistencyCheck : TransactionOption {
+        override fun applyTo(sink: TransactionOptionSink) = sink.setEnableReplicaConsistencyCheck()
+    }
+    data class ConsistencyCheckRequiredReplicas(val replicas: Long) : TransactionOption {
+        override fun applyTo(sink: TransactionOptionSink) = sink.setConsistencyCheckRequiredReplicas(replicas)
+    }
     object DurabilityDatacenter : TransactionOption { override fun applyTo(sink: TransactionOptionSink) = sink.setDurabilityDatacenter() }
     object DurabilityRisky : TransactionOption { override fun applyTo(sink: TransactionOptionSink) = sink.setDurabilityRisky() }
     data class DebugRetryLogging(val value: String) : TransactionOption { override fun applyTo(sink: TransactionOptionSink) = sink.setDebugRetryLogging(value) }
@@ -128,6 +134,8 @@ class TransactionOptionBuilder @PublishedApi internal constructor(
     fun bypassUnreadable() = add(TransactionOption.BypassUnreadable)
     fun useGrvCache() = add(TransactionOption.UseGrvCache)
     fun authorizationToken(value: String) = add(TransactionOption.AuthorizationToken(value))
+    fun enableReplicaConsistencyCheck() = add(TransactionOption.EnableReplicaConsistencyCheck)
+    fun consistencyCheckRequiredReplicas(replicas: Long) = add(TransactionOption.ConsistencyCheckRequiredReplicas(replicas))
     fun durabilityDatacenter() = add(TransactionOption.DurabilityDatacenter)
     fun durabilityRisky() = add(TransactionOption.DurabilityRisky)
     fun debugRetryLogging(value: String) = add(TransactionOption.DebugRetryLogging(value))

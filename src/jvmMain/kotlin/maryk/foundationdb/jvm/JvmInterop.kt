@@ -36,7 +36,8 @@ fun <T> CompletableFuture<T>.toFoundationDbFuture(): FdbFuture<T> = toFdbFuture(
 
 fun FDB.open(clusterFilePath: String?, executor: Executor, events: EventKeeper? = null): Database =
     Database(delegate.open(clusterFilePath, executor, events?.asJavaEventKeeper()))
-fun FDB.open(clusterFilePath: String?, events: EventKeeper): Database = Database(delegate.open(clusterFilePath, events.asJavaEventKeeper()))
+@Suppress("EXTENSION_SHADOWED_BY_MEMBER")
+fun FDB.open(clusterFilePath: String?, events: EventKeeper): Database = this.open(clusterFilePath, events)
 fun FDB.startNetwork(executor: Executor) = delegate.startNetwork(executor)
 fun FDB.disableShutdownHook() = delegate.disableShutdownHook()
 fun FDB.enableDirectBufferQuery(enabled: Boolean) = delegate.enableDirectBufferQuery(enabled)

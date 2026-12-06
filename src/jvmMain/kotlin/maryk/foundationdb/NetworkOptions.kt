@@ -121,6 +121,7 @@ actual class NetworkOptions internal constructor(
     actual fun setTLSCaBytes(value: ByteArray) = delegate.setTLSCaBytes(value)
     actual fun setTLSCaPath(value: String) = delegate.setTLSCaPath(value)
     actual fun setTLSPassword(value: String) = delegate.setTLSPassword(value)
+    actual fun setTLSDisablePlaintextConnection() = delegate.setTLSDisablePlaintextConnection()
     actual fun setDisableMultiVersionClientApi() = delegate.setDisableMultiVersionClientApi()
     actual fun setCallbacksOnExternalThreads() = delegate.setCallbacksOnExternalThreads()
     actual fun setExternalClientLibrary(value: String) = delegate.setExternalClientLibrary(value)

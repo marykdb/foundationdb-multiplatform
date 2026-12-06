@@ -9,7 +9,7 @@ source "$SCRIPT_DIR/test-fdb-state.sh"
 LIB_DIR="$BIN_DIR/lib"
 VERSION_FILE="$BIN_DIR/.fdb-version"
 CLIENT_DIGEST_FILE="$BIN_DIR/.fdb-client-sha256"
-FDB_VERSION="${FDB_VERSION:-7.3.81}"
+FDB_VERSION="${FDB_VERSION:-$(cat "$SCRIPT_DIR/../version.txt")}"
 
 if [[ "${1:-}" == --version && -n "${2:-}" && $# == 2 ]]; then
   FDB_VERSION="$2"

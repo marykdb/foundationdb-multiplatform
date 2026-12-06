@@ -5,7 +5,7 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$script_dir/../.." && pwd)"
 source "$script_dir/release-assets.sh"
 
-version="${FDB_VERSION:-7.3.81}"
+version="${FDB_VERSION:-$(cat "$script_dir/../version.txt")}"
 output="$root/build/linux-arm64-client/lib"
 package="foundationdb-clients_${version}-1_aarch64.deb"
 tmp="$(mktemp -d)"

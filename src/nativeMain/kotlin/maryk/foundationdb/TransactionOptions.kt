@@ -18,10 +18,12 @@ import foundationdb.c.FDB_TR_OPTION_BYPASS_UNREADABLE
 import foundationdb.c.FDB_TR_OPTION_CAUSAL_READ_DISABLE
 import foundationdb.c.FDB_TR_OPTION_CAUSAL_READ_RISKY
 import foundationdb.c.FDB_TR_OPTION_CAUSAL_WRITE_RISKY
+import foundationdb.c.FDB_TR_OPTION_CONSISTENCY_CHECK_REQUIRED_REPLICAS
 import foundationdb.c.FDB_TR_OPTION_DEBUG_RETRY_LOGGING
 import foundationdb.c.FDB_TR_OPTION_DEBUG_TRANSACTION_IDENTIFIER
 import foundationdb.c.FDB_TR_OPTION_DURABILITY_DATACENTER
 import foundationdb.c.FDB_TR_OPTION_DURABILITY_RISKY
+import foundationdb.c.FDB_TR_OPTION_ENABLE_REPLICA_CONSISTENCY_CHECK
 import foundationdb.c.FDB_TR_OPTION_EXPENSIVE_CLEAR_COST_ESTIMATION_ENABLE
 import foundationdb.c.FDB_TR_OPTION_INCLUDE_PORT_IN_ADDRESS
 import foundationdb.c.FDB_TR_OPTION_INITIALIZE_NEW_DATABASE
@@ -131,6 +133,8 @@ actual class TransactionOptions internal constructor(private val handle: NativeT
     actual override fun setBypassUnreadable() = set(FDB_TR_OPTION_BYPASS_UNREADABLE)
     actual override fun setUseGrvCache() = set(FDB_TR_OPTION_USE_GRV_CACHE)
     actual override fun setAuthorizationToken(value: String) = set(FDB_TR_OPTION_AUTHORIZATION_TOKEN, value.encodeToByteArray())
+    actual override fun setEnableReplicaConsistencyCheck() = set(FDB_TR_OPTION_ENABLE_REPLICA_CONSISTENCY_CHECK)
+    actual override fun setConsistencyCheckRequiredReplicas(value: Long) = set(FDB_TR_OPTION_CONSISTENCY_CHECK_REQUIRED_REPLICAS, value)
     actual override fun setDurabilityDatacenter() = set(FDB_TR_OPTION_DURABILITY_DATACENTER)
     actual override fun setDurabilityRisky() = set(FDB_TR_OPTION_DURABILITY_RISKY)
     actual override fun setDebugRetryLogging(value: String) = set(FDB_TR_OPTION_DEBUG_RETRY_LOGGING, value.encodeToByteArray())

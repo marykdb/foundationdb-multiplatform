@@ -7,8 +7,8 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import maryk.foundationdb.completedFdbFuture
 import maryk.foundationdb.fdbFutureFromSuspend
 
-interface CloseableAsyncIterator<T> : AsyncIterator<T> {
-    fun close()
+interface CloseableAsyncIterator<T> : AsyncIterator<T>, AutoCloseable {
+    override fun close()
 }
 
 internal fun <T> ownedCloseableIterator(source: AsyncIterator<T>, closeAction: () -> Unit): CloseableAsyncIterator<T> =

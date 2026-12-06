@@ -45,12 +45,19 @@ import platform.posix.sched_yield
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
-actual class Database internal constructor(internal val handle: NativeDatabaseHandle) : TransactionContext {
-    internal constructor(pointer: CPointer<FDBDatabase>) : this(NativeDatabaseHandle(pointer))
+actual class Database internal constructor(
+    internal val handle: NativeDatabaseHandle,
+    internal val events: EventKeeper? = null,
+) : TransactionContext, AutoCloseable {
+    internal constructor(pointer: CPointer<FDBDatabase>, events: EventKeeper? = null) : this(NativeDatabaseHandle(pointer), events)
 
     actual fun options(): DatabaseOptions = DatabaseOptions(handle)
 
-    actual fun createTransaction(): Transaction = memScoped {
+    actual fun createTransaction(): Transaction = createTransactionInternal(events)
+
+    actual fun createTransaction(events: EventKeeper): Transaction = createTransactionInternal(events)
+
+    private fun createTransactionInternal(events: EventKeeper?): Transaction = memScoped {
         NativeEnvironment.ensureNetwork()
         val out = allocPointerTo<FDBTransaction>()
         handle.usePointer { pointer ->
@@ -58,7 +65,7 @@ actual class Database internal constructor(internal val handle: NativeDatabaseHa
         }
         val txnPointer = out.value ?: error("fdb_database_create_transaction returned null pointer")
         try {
-            Transaction(txnPointer, this@Database)
+            Transaction(txnPointer, this@Database, events)
         } catch (throwable: Throwable) {
             fdb_transaction_destroy(txnPointer)
             throw throwable
@@ -107,7 +114,7 @@ actual class Database internal constructor(internal val handle: NativeDatabaseHa
     @ExperimentalBlobGranules
     actual fun flushBlobRange(begin: ByteArray, end: ByteArray, compact: Boolean, version: Long): FdbFuture<Boolean> = flushBlobRange(Range(begin, end), compact, version)
 
-    actual fun close() {
+    actual override fun close() {
         handle.close()
     }
 
@@ -198,6 +205,7 @@ actual class Database internal constructor(internal val handle: NativeDatabaseHa
 
 internal class NativeDatabaseHandle(private val pointer: CPointer<FDBDatabase>) {
     private val closed = AtomicInt(0)
+    private val unclosedWarning = NativeUnclosedWarnings.watch("database", closed)
     private val activeUses = AtomicInt(0)
 
     fun checkOpen() {

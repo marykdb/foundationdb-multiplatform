@@ -1,7 +1,7 @@
 package maryk.foundationdb
 
 @Deprecated("Tenants were removed in FoundationDB 8.x; this API will be removed in a future release.")
-expect class Tenant : TransactionContext {
+expect class Tenant : TransactionContext, AutoCloseable {
     override fun <T> run(block: (Transaction) -> T): T
     override fun <T> runAsync(block: (Transaction) -> FdbFuture<T>): FdbFuture<T>
     override fun <T> read(block: (ReadTransaction) -> T): T
@@ -46,5 +46,5 @@ expect class Tenant : TransactionContext {
     @ExperimentalBlobGranules
     fun flushBlobRange(begin: ByteArray, end: ByteArray, compact: Boolean, version: Long): FdbFuture<Boolean>
 
-    fun close()
+    override fun close()
 }

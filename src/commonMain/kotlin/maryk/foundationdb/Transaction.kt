@@ -3,7 +3,7 @@ package maryk.foundationdb
 /**
  * Mutable FoundationDB transaction.
  */
-expect class Transaction : ReadTransaction, TransactionContext {
+expect class Transaction : ReadTransaction, TransactionContext, AutoCloseable {
     override fun <T> run(block: (Transaction) -> T): T
     override fun <T> runAsync(block: (Transaction) -> FdbFuture<T>): FdbFuture<T>
     override fun <T> read(block: (ReadTransaction) -> T): T
@@ -37,7 +37,7 @@ expect class Transaction : ReadTransaction, TransactionContext {
     /** Compatibility overload; resets this transaction and returns Unit. */
     fun onError(error: FDBException): FdbFuture<Unit>
     fun watch(key: ByteArray): FdbFuture<Unit>
-    fun close()
+    override fun close()
 }
 
 /**

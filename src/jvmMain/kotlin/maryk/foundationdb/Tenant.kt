@@ -3,7 +3,7 @@ package maryk.foundationdb
 @Deprecated("Tenants were removed in FoundationDB 8.x; this API will be removed in a future release.")
 actual class Tenant internal constructor(
     internal val delegate: com.apple.foundationdb.Tenant
-) : TransactionContext {
+) : TransactionContext, AutoCloseable {
     @ExperimentalBlobGranules
     actual fun purgeBlobGranules(begin: ByteArray, end: ByteArray, force: Boolean): FdbFuture<ByteArray> = purgeBlobGranules(Range(begin, end), force = force)
     @ExperimentalBlobGranules
@@ -25,7 +25,7 @@ actual class Tenant internal constructor(
     @ExperimentalBlobGranules
     actual fun flushBlobRange(begin: ByteArray, end: ByteArray, compact: Boolean, version: Long): FdbFuture<Boolean> = flushBlobRange(Range(begin, end), compact, version)
 
-    actual fun close() {
+    actual override fun close() {
         delegate.close()
     }
 

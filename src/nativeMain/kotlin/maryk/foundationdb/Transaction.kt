@@ -35,7 +35,11 @@ import kotlinx.cinterop.value
 import kotlinx.coroutines.runBlocking
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
-actual class Transaction internal constructor(pointer: CPointer<FDBTransaction>, private val ownerDatabase: Database) : ReadTransaction(pointer, snapshot = false), TransactionContext {
+actual class Transaction internal constructor(
+    pointer: CPointer<FDBTransaction>,
+    private val ownerDatabase: Database,
+    events: EventKeeper? = ownerDatabase.events,
+) : ReadTransaction(NativeTransactionHandle(pointer, events), snapshot = false), TransactionContext, AutoCloseable {
     actual override fun options(): TransactionOptions = TransactionOptions(handle)
 
     actual fun getDatabase(): Database = ownerDatabase
@@ -188,7 +192,7 @@ actual class Transaction internal constructor(pointer: CPointer<FDBTransaction>,
         return NativeFuture(future, onCleanup = handle::releaseFutureUse) { }
     }
 
-    actual fun close() {
+    actual override fun close() {
         handle.close()
     }
 

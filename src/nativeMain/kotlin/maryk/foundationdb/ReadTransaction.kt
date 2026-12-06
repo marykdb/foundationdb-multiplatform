@@ -2,6 +2,8 @@
 
 package maryk.foundationdb
 
+import kotlin.time.TimeSource
+
 import foundationdb.c.fdb_transaction_get_blob_granule_ranges
 
 import foundationdb.c.FDBKey
@@ -428,8 +430,12 @@ actual open class ReadTransaction internal constructor(
     }
 }
 
-internal class NativeTransactionHandle(private val pointer: CPointer<FDBTransaction>) {
+internal class NativeTransactionHandle(
+    private val pointer: CPointer<FDBTransaction>,
+    val events: EventKeeper? = null,
+) {
     private val closed = AtomicInt(0)
+    private val unclosedWarning = NativeUnclosedWarnings.watch("transaction", closed)
     private val destroyed = AtomicInt(0)
     private val activeUses = AtomicInt(0)
     private val nonCancellableUses = AtomicInt(0)
@@ -755,6 +761,7 @@ internal fun ReadTransaction.fetchRange(
     streamingMode: StreamingMode,
     iteration: Int
 ): FdbFuture<RangePage> {
+    val observePage = handle.observeRangePage(RangePage::values)
     val future = handle.usePointerForFuture { pointer ->
         begin.anchor.withPointer { beginPtr, beginLen ->
             end.anchor.withPointer { endPtr, endLen ->
@@ -779,7 +786,7 @@ internal fun ReadTransaction.fetchRange(
         }
     } ?: error("fdb_transaction_get_range returned null future")
 
-    return NativeFuture(future, onCleanup = handle::releaseFutureUse) { fut ->
+    return NativeFuture(future, onCleanup = handle::releaseFutureUse, onResult = observePage) { fut ->
         memScoped {
             val outKv = allocPointerTo<FDBKeyValue>()
             val outCount = alloc<IntVar>()
@@ -811,6 +818,7 @@ private fun ReadTransaction.fetchMappedRange(
     streamingMode: StreamingMode,
     iteration: Int
 ): FdbFuture<MappedRangePage> {
+    val observePage = handle.observeRangePage(MappedRangePage::values)
     val future = handle.usePointerForFuture { pointer ->
         begin.anchor.withPointer { beginPtr, beginLen ->
             end.anchor.withPointer { endPtr, endLen ->
@@ -839,7 +847,7 @@ private fun ReadTransaction.fetchMappedRange(
         }
     } ?: error("fdb_transaction_get_mapped_range returned null future")
 
-    return NativeFuture(future, onCleanup = handle::releaseFutureUse) { fut ->
+    return NativeFuture(future, onCleanup = handle::releaseFutureUse, onResult = observePage) { fut ->
         memScoped {
             val outKv = allocPointerTo<FDBMappedKeyValue>()
             val outCount = alloc<IntVar>()
@@ -858,6 +866,30 @@ private fun ReadTransaction.fetchMappedRange(
             }
             MappedRangePage(values, lastKey, outMore.value != 0)
         }
+    }
+}
+
+private fun <T> NativeTransactionHandle.observeRangePage(rows: (T) -> List<KeyValue>): ((Result<T>) -> Unit)? {
+    val keeper = events ?: return null
+    val started = TimeSource.Monotonic.markNow()
+    return { outcome ->
+        keeper.increment(FdbEvent.RANGE_QUERY_FETCHES)
+        keeper.timeNanos(FdbEvent.RANGE_QUERY_FETCH_TIME_NANOS, started.elapsedNow().inWholeNanoseconds)
+        outcome.fold(
+            onSuccess = { page ->
+                val values = rows(page)
+                keeper.count(FdbEvent.RANGE_QUERY_RECORDS_FETCHED, values.size.toLong())
+                keeper.count(FdbEvent.BYTES_FETCHED, values.sumOf { row ->
+                    val primaryBytes = row.key.size.toLong() + row.value.size
+                    if (row is MappedKeyValue) {
+                        primaryBytes + row.rangeResult.sumOf { it.key.size.toLong() + it.value.size }
+                    } else {
+                        primaryBytes
+                    }
+                })
+            },
+            onFailure = { keeper.increment(FdbEvent.RANGE_QUERY_CHUNK_FAILED) },
+        )
     }
 }
 

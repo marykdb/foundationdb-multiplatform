@@ -7,7 +7,9 @@ JVM-specific integration is available through `maryk.foundationdb.jvm`.
 ## Client lifecycle
 
 FoundationDB's network is process-wide. Close iterators, transactions and databases
-when their work is complete. Before a Native process exits, its host application must
+when their work is complete. The database, transaction, tenant and closeable iterator
+types implement Kotlin's `AutoCloseable` for scoped `use { … }` blocks.
+Before a Native process exits, its host application must
 call `FDB.instance().shutdown()` after its final FoundationDB operation. Native shutdown
 stops the network and joins its worker before returning. Shutdown is terminal: the
 network cannot be restarted in the same process. Libraries sharing a client should
@@ -99,19 +101,28 @@ Single-key conflict methods cover only the exact key, including an empty user ke
 To fence an entire namespace, explicitly add a conflict range using
 `Range.startsWith(prefix)`. Snapshot conditional read-conflict methods are no-ops.
 
-## JVM integration and events
+## Events and JVM integration
 
-`maryk.foundationdb.jvm` provides executor/event-keeper factories, runtime controls,
+Pass an `EventKeeper` to `FDB.open(events = keeper)` to collect events from the
+database's transactions. Pass a different keeper to `database.createTransaction(keeper)`
+to collect one transaction's events separately. Callbacks can arrive concurrently.
+Both backends report range fetches and returned rows. Native also records the decoded
+key and value bytes, fetch duration and failed pages. JNI and Java direct-buffer
+counters apply to JVM operations.
+
+On Native, `FDB.setUnclosedWarning(true)` enables diagnostics for subsequently
+opened databases, tenants and transactions. A warning can be emitted when the
+resource becomes unreachable. Explicit `close()` or `use { … }` controls its lifetime.
+
+`maryk.foundationdb.jvm` provides executor overloads, runtime controls,
 ByteBuffer/Stream helpers, CompletableFuture bridges and access to live official Java
 objects. Wrappers and Java objects share close ownership. Use the common retry API:
 calling Java `onError` directly transfers ownership outside the wrapper and invalidates
 its Java transaction view. Future bridges forward explicit cancellation.
 Deprecated Cluster APIs and server workload/testing internals are outside the common API.
 
-`Event` supports custom events; `FdbEvent` supplies predefined events. `MapEventKeeper`
-is thread-safe. Native records explicitly submitted events and does not synthesize
-Java/JNI/direct-buffer metrics. JVM adapters forward Java instrumentation to the common
-keeper. Enable instrumentation explicitly when opening a JVM database or transaction.
+`Event` supports custom events. `FdbEvent` supplies predefined events, and
+`MapEventKeeper` is thread-safe.
 
 ## Upgrade compatibility
 

@@ -3,7 +3,7 @@ package maryk.foundationdb
 /**
  * Tunable settings applied to a single transaction.
  *
- * The surface mirrors the FoundationDB 7.3.81 Java transaction option setters, including legacy options.
+ * The surface includes legacy FoundationDB transaction options.
  */
 interface TransactionOptionSink {
     fun setCausalWriteRisky()
@@ -49,6 +49,12 @@ interface TransactionOptionSink {
     fun setBypassUnreadable()
     fun setUseGrvCache()
     fun setAuthorizationToken(value: String)
+    fun setEnableReplicaConsistencyCheck() {
+        throw UnsupportedOperationException("Replica consistency checking is not implemented by this option sink")
+    }
+    fun setConsistencyCheckRequiredReplicas(value: Long) {
+        throw UnsupportedOperationException("Replica consistency checking is not implemented by this option sink")
+    }
     fun setDurabilityDatacenter()
     fun setDurabilityRisky()
     fun setDebugRetryLogging(value: String)
@@ -63,6 +69,10 @@ interface TransactionOptionSink {
 expect class TransactionOptions : TransactionOptionSink {
     constructor(consumer: OptionConsumer)
     fun getOptionConsumer(): OptionConsumer
+    /** Compare read results from multiple storage replicas. */
+    override fun setEnableReplicaConsistencyCheck()
+    /** Set how many storage replica results to compare when replica consistency checking is enabled. */
+    override fun setConsistencyCheckRequiredReplicas(value: Long)
     override fun setCausalWriteRisky()
     override fun setCausalReadRisky()
     override fun setIncludePortInAddress()

@@ -11,8 +11,7 @@ source "$SCRIPT_DIR/test-fdb-state.sh"
 LIB_DIR="$BIN_DIR/lib"
 
 FDB_LISTEN="${FDB_LISTEN:-127.0.0.1:4500}"
-FDB_VERSION_DEFAULT="7.3.81"
-FDB_VERSION="${FDB_VERSION:-$FDB_VERSION_DEFAULT}"
+FDB_VERSION="${FDB_VERSION:-$(cat "$SCRIPT_DIR/../version.txt")}"
 
 mkdir -p "$DATA_DIR" "$LOG_DIR"
 

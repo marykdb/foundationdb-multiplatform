@@ -9,6 +9,7 @@ public final class maryk/foundationdb/ByteArrayUtil {
 	public final fun compareUnsigned ([B[B)I
 	public final fun decodeInt ([B)J
 	public final fun encodeInt (J)[B
+	public final fun getEMPTY_BYTES ()[B
 	public final fun interludeJoin ([B[[B)[B
 	public final fun join ([BLjava/util/List;)[B
 	public final fun join ([[B)[B
@@ -42,13 +43,14 @@ public final class maryk/foundationdb/CoroutineInteropKt {
 	public static final fun runSuspend (Lmaryk/foundationdb/TransactionContext;Lkotlin/coroutines/CoroutineContext;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
-public final class maryk/foundationdb/Database : maryk/foundationdb/TransactionContext {
+public final class maryk/foundationdb/Database : java/lang/AutoCloseable, maryk/foundationdb/TransactionContext {
 	public final fun blobbifyRange (Lmaryk/foundationdb/Range;)Lmaryk/foundationdb/FdbFuture;
 	public final fun blobbifyRange ([B[B)Lmaryk/foundationdb/FdbFuture;
 	public final fun blobbifyRangeBlocking (Lmaryk/foundationdb/Range;)Lmaryk/foundationdb/FdbFuture;
 	public final fun blobbifyRangeBlocking ([B[B)Lmaryk/foundationdb/FdbFuture;
-	public final fun close ()V
+	public fun close ()V
 	public final fun createTransaction ()Lmaryk/foundationdb/Transaction;
+	public final fun createTransaction (Lmaryk/foundationdb/EventKeeper;)Lmaryk/foundationdb/Transaction;
 	public final fun flushBlobRange (Lmaryk/foundationdb/Range;ZJ)Lmaryk/foundationdb/FdbFuture;
 	public final fun flushBlobRange ([B[BZ)Lmaryk/foundationdb/FdbFuture;
 	public final fun flushBlobRange ([B[BZJ)Lmaryk/foundationdb/FdbFuture;
@@ -162,6 +164,8 @@ public final class maryk/foundationdb/FDB {
 	public final fun getAPIVersion ()I
 	public final fun open ()Lmaryk/foundationdb/Database;
 	public final fun open (Ljava/lang/String;)Lmaryk/foundationdb/Database;
+	public final fun open (Ljava/lang/String;Lmaryk/foundationdb/EventKeeper;)Lmaryk/foundationdb/Database;
+	public static synthetic fun open$default (Lmaryk/foundationdb/FDB;Ljava/lang/String;Lmaryk/foundationdb/EventKeeper;ILjava/lang/Object;)Lmaryk/foundationdb/Database;
 	public final fun options ()Lmaryk/foundationdb/NetworkOptions;
 	public final fun setUnclosedWarning (Z)V
 	public final fun shutdown ()V
@@ -372,6 +376,7 @@ public final class maryk/foundationdb/NetworkOptions {
 	public final fun setTLSCaPath (Ljava/lang/String;)V
 	public final fun setTLSCertBytes ([B)V
 	public final fun setTLSCertPath (Ljava/lang/String;)V
+	public final fun setTLSDisablePlaintextConnection ()V
 	public final fun setTLSKeyBytes ([B)V
 	public final fun setTLSKeyPath (Ljava/lang/String;)V
 	public final fun setTLSPassword (Ljava/lang/String;)V
@@ -543,12 +548,12 @@ public final class maryk/foundationdb/StringUtil {
 	public final fun validate (Ljava/lang/String;)V
 }
 
-public final class maryk/foundationdb/Tenant : maryk/foundationdb/TransactionContext {
+public final class maryk/foundationdb/Tenant : java/lang/AutoCloseable, maryk/foundationdb/TransactionContext {
 	public final fun blobbifyRange (Lmaryk/foundationdb/Range;)Lmaryk/foundationdb/FdbFuture;
 	public final fun blobbifyRange ([B[B)Lmaryk/foundationdb/FdbFuture;
 	public final fun blobbifyRangeBlocking (Lmaryk/foundationdb/Range;)Lmaryk/foundationdb/FdbFuture;
 	public final fun blobbifyRangeBlocking ([B[B)Lmaryk/foundationdb/FdbFuture;
-	public final fun close ()V
+	public fun close ()V
 	public final fun createTransaction ()Lmaryk/foundationdb/Transaction;
 	public final fun flushBlobRange (Lmaryk/foundationdb/Range;ZJ)Lmaryk/foundationdb/FdbFuture;
 	public final fun flushBlobRange ([B[BZ)Lmaryk/foundationdb/FdbFuture;
@@ -602,7 +607,7 @@ public final class maryk/foundationdb/TenantManagement {
 	public static synthetic fun openTenantsIterator$default (Lmaryk/foundationdb/TenantManagement;Lmaryk/foundationdb/Database;[B[BIILjava/lang/Object;)Lmaryk/foundationdb/async/CloseableAsyncIterator;
 }
 
-public final class maryk/foundationdb/Transaction : maryk/foundationdb/ReadTransaction, maryk/foundationdb/TransactionContext {
+public final class maryk/foundationdb/Transaction : maryk/foundationdb/ReadTransaction, java/lang/AutoCloseable, maryk/foundationdb/TransactionContext {
 	public final fun addReadConflictKey ([B)V
 	public final fun addReadConflictRange ([B[B)V
 	public final fun addWriteConflictKey ([B)V
@@ -613,7 +618,7 @@ public final class maryk/foundationdb/Transaction : maryk/foundationdb/ReadTrans
 	public final fun clear ([B)V
 	public final fun clear ([B[B)V
 	public final fun clearRangeStartsWith ([B)V
-	public final fun close ()V
+	public fun close ()V
 	public final fun commit ()Lmaryk/foundationdb/FdbFuture;
 	public final fun getApproximateSize ()Lmaryk/foundationdb/FdbFuture;
 	public final fun getCommittedVersion ()J
@@ -654,11 +659,13 @@ public abstract interface class maryk/foundationdb/TransactionOptionSink {
 	public abstract fun setCausalReadDisable ()V
 	public abstract fun setCausalReadRisky ()V
 	public abstract fun setCausalWriteRisky ()V
+	public fun setConsistencyCheckRequiredReplicas (J)V
 	public abstract fun setDebugRetryLogging (Ljava/lang/String;)V
 	public abstract fun setDebugTransactionIdentifier (Ljava/lang/String;)V
 	public abstract fun setDurabilityDatacenter ()V
 	public fun setDurabilityDevNullIsWebScale ()V
 	public abstract fun setDurabilityRisky ()V
+	public fun setEnableReplicaConsistencyCheck ()V
 	public abstract fun setExpensiveClearCostEstimationEnable ()V
 	public abstract fun setIncludePortInAddress ()V
 	public abstract fun setInitializeNewDatabase ()V
@@ -697,7 +704,9 @@ public abstract interface class maryk/foundationdb/TransactionOptionSink {
 }
 
 public final class maryk/foundationdb/TransactionOptionSink$DefaultImpls {
+	public static fun setConsistencyCheckRequiredReplicas (Lmaryk/foundationdb/TransactionOptionSink;J)V
 	public static fun setDurabilityDevNullIsWebScale (Lmaryk/foundationdb/TransactionOptionSink;)V
+	public static fun setEnableReplicaConsistencyCheck (Lmaryk/foundationdb/TransactionOptionSink;)V
 	public static fun setReadAheadDisable (Lmaryk/foundationdb/TransactionOptionSink;)V
 	public static fun setTransactionLoggingEnable (Lmaryk/foundationdb/TransactionOptionSink;Ljava/lang/String;)V
 }
@@ -714,11 +723,13 @@ public final class maryk/foundationdb/TransactionOptions : maryk/foundationdb/Tr
 	public fun setCausalReadDisable ()V
 	public fun setCausalReadRisky ()V
 	public fun setCausalWriteRisky ()V
+	public fun setConsistencyCheckRequiredReplicas (J)V
 	public fun setDebugRetryLogging (Ljava/lang/String;)V
 	public fun setDebugTransactionIdentifier (Ljava/lang/String;)V
 	public fun setDurabilityDatacenter ()V
 	public fun setDurabilityDevNullIsWebScale ()V
 	public fun setDurabilityRisky ()V
+	public fun setEnableReplicaConsistencyCheck ()V
 	public fun setExpensiveClearCostEstimationEnable ()V
 	public fun setIncludePortInAddress ()V
 	public fun setInitializeNewDatabase ()V
@@ -803,7 +814,7 @@ public final class maryk/foundationdb/async/AsyncUtil {
 	public final fun whileTrue (Lkotlin/jvm/functions/Function0;)Lmaryk/foundationdb/FdbFuture;
 }
 
-public abstract interface class maryk/foundationdb/async/CloseableAsyncIterator : maryk/foundationdb/async/AsyncIterator {
+public abstract interface class maryk/foundationdb/async/CloseableAsyncIterator : java/lang/AutoCloseable, maryk/foundationdb/async/AsyncIterator {
 	public abstract fun close ()V
 }
 
@@ -1313,6 +1324,18 @@ public final class maryk/foundationdb/options/TransactionOption$CausalWriteRisky
 	public fun applyTo (Lmaryk/foundationdb/TransactionOptionSink;)V
 }
 
+public final class maryk/foundationdb/options/TransactionOption$ConsistencyCheckRequiredReplicas : maryk/foundationdb/options/TransactionOption {
+	public fun <init> (J)V
+	public fun applyTo (Lmaryk/foundationdb/TransactionOptionSink;)V
+	public final fun component1 ()J
+	public final fun copy (J)Lmaryk/foundationdb/options/TransactionOption$ConsistencyCheckRequiredReplicas;
+	public static synthetic fun copy$default (Lmaryk/foundationdb/options/TransactionOption$ConsistencyCheckRequiredReplicas;JILjava/lang/Object;)Lmaryk/foundationdb/options/TransactionOption$ConsistencyCheckRequiredReplicas;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getReplicas ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class maryk/foundationdb/options/TransactionOption$DebugRetryLogging : maryk/foundationdb/options/TransactionOption {
 	public fun <init> (Ljava/lang/String;)V
 	public fun applyTo (Lmaryk/foundationdb/TransactionOptionSink;)V
@@ -1349,6 +1372,11 @@ public final class maryk/foundationdb/options/TransactionOption$DurabilityDevNul
 
 public final class maryk/foundationdb/options/TransactionOption$DurabilityRisky : maryk/foundationdb/options/TransactionOption {
 	public static final field INSTANCE Lmaryk/foundationdb/options/TransactionOption$DurabilityRisky;
+	public fun applyTo (Lmaryk/foundationdb/TransactionOptionSink;)V
+}
+
+public final class maryk/foundationdb/options/TransactionOption$EnableReplicaConsistencyCheck : maryk/foundationdb/options/TransactionOption {
+	public static final field INSTANCE Lmaryk/foundationdb/options/TransactionOption$EnableReplicaConsistencyCheck;
 	public fun applyTo (Lmaryk/foundationdb/TransactionOptionSink;)V
 }
 
@@ -1594,11 +1622,13 @@ public final class maryk/foundationdb/options/TransactionOptionBuilder {
 	public final fun causalReadDisable ()V
 	public final fun causalReadRisky ()V
 	public final fun causalWriteRisky ()V
+	public final fun consistencyCheckRequiredReplicas (J)V
 	public final fun debugRetryLogging (Ljava/lang/String;)V
 	public final fun debugTransactionIdentifier (Ljava/lang/String;)V
 	public final fun durabilityDatacenter ()V
 	public final fun durabilityDevNullIsWebScale ()V
 	public final fun durabilityRisky ()V
+	public final fun enableReplicaConsistencyCheck ()V
 	public final fun expensiveClearCostEstimationEnable ()V
 	public final fun includePortInAddress ()V
 	public final fun initializeNewDatabase ()V

@@ -110,10 +110,18 @@ class ExpandedValueApiTest {
         NetworkOptions(consumer).setClientThreadsPerVersion(3)
         DatabaseOptions(consumer).setTransactionTimeout(4_000)
         TransactionOptions(consumer).setTag("test")
-        assertEquals(listOf(65, 500, 800), calls.map { it.first })
+        NetworkOptions(consumer).setTLSDisablePlaintextConnection()
+        TransactionOptions(consumer).apply {
+            setEnableReplicaConsistencyCheck()
+            setConsistencyCheckRequiredReplicas(2)
+        }
+        assertEquals(listOf(65, 500, 800, 55, 4000, 4001), calls.map { it.first })
         assertEquals(3L, ByteArrayUtil.decodeInt(calls[0].second!!))
         assertEquals(4_000L, ByteArrayUtil.decodeInt(calls[1].second!!))
         assertContentEquals("test".encodeToByteArray(), calls[2].second)
+        assertEquals(null, calls[3].second)
+        assertEquals(null, calls[4].second)
+        assertEquals(2L, ByteArrayUtil.decodeInt(calls[5].second!!))
     }
 
 }

@@ -132,7 +132,7 @@ abstract interface <#A: kotlin/Any?> maryk.foundationdb.async/AsyncIterator { //
     abstract suspend fun next(): #A // maryk.foundationdb.async/AsyncIterator.next|next(){}[0]
 }
 
-abstract interface <#A: kotlin/Any?> maryk.foundationdb.async/CloseableAsyncIterator : maryk.foundationdb.async/AsyncIterator<#A> { // maryk.foundationdb.async/CloseableAsyncIterator|null[0]
+abstract interface <#A: kotlin/Any?> maryk.foundationdb.async/CloseableAsyncIterator : kotlin/AutoCloseable, maryk.foundationdb.async/AsyncIterator<#A> { // maryk.foundationdb.async/CloseableAsyncIterator|null[0]
     abstract fun close() // maryk.foundationdb.async/CloseableAsyncIterator.close|close(){}[0]
 }
 
@@ -269,7 +269,9 @@ abstract interface maryk.foundationdb/TransactionOptionSink { // maryk.foundatio
     abstract fun setUseGrvCache() // maryk.foundationdb/TransactionOptionSink.setUseGrvCache|setUseGrvCache(){}[0]
     abstract fun setUseProvisionalProxies() // maryk.foundationdb/TransactionOptionSink.setUseProvisionalProxies|setUseProvisionalProxies(){}[0]
     abstract fun setUsedDuringCommitProtectionDisable() // maryk.foundationdb/TransactionOptionSink.setUsedDuringCommitProtectionDisable|setUsedDuringCommitProtectionDisable(){}[0]
+    open fun setConsistencyCheckRequiredReplicas(kotlin/Long) // maryk.foundationdb/TransactionOptionSink.setConsistencyCheckRequiredReplicas|setConsistencyCheckRequiredReplicas(kotlin.Long){}[0]
     open fun setDurabilityDevNullIsWebScale() // maryk.foundationdb/TransactionOptionSink.setDurabilityDevNullIsWebScale|setDurabilityDevNullIsWebScale(){}[0]
+    open fun setEnableReplicaConsistencyCheck() // maryk.foundationdb/TransactionOptionSink.setEnableReplicaConsistencyCheck|setEnableReplicaConsistencyCheck(){}[0]
     open fun setReadAheadDisable() // maryk.foundationdb/TransactionOptionSink.setReadAheadDisable|setReadAheadDisable(){}[0]
     open fun setTransactionLoggingEnable(kotlin/String) // maryk.foundationdb/TransactionOptionSink.setTransactionLoggingEnable|setTransactionLoggingEnable(kotlin.String){}[0]
 }
@@ -485,6 +487,20 @@ sealed interface maryk.foundationdb.options/TransactionOption { // maryk.foundat
         final fun toString(): kotlin/String // maryk.foundationdb.options/TransactionOption.AutoThrottleTag.toString|toString(){}[0]
     }
 
+    final class ConsistencyCheckRequiredReplicas : maryk.foundationdb.options/TransactionOption { // maryk.foundationdb.options/TransactionOption.ConsistencyCheckRequiredReplicas|null[0]
+        constructor <init>(kotlin/Long) // maryk.foundationdb.options/TransactionOption.ConsistencyCheckRequiredReplicas.<init>|<init>(kotlin.Long){}[0]
+
+        final val replicas // maryk.foundationdb.options/TransactionOption.ConsistencyCheckRequiredReplicas.replicas|{}replicas[0]
+            final fun <get-replicas>(): kotlin/Long // maryk.foundationdb.options/TransactionOption.ConsistencyCheckRequiredReplicas.replicas.<get-replicas>|<get-replicas>(){}[0]
+
+        final fun applyTo(maryk.foundationdb/TransactionOptionSink) // maryk.foundationdb.options/TransactionOption.ConsistencyCheckRequiredReplicas.applyTo|applyTo(maryk.foundationdb.TransactionOptionSink){}[0]
+        final fun component1(): kotlin/Long // maryk.foundationdb.options/TransactionOption.ConsistencyCheckRequiredReplicas.component1|component1(){}[0]
+        final fun copy(kotlin/Long = ...): maryk.foundationdb.options/TransactionOption.ConsistencyCheckRequiredReplicas // maryk.foundationdb.options/TransactionOption.ConsistencyCheckRequiredReplicas.copy|copy(kotlin.Long){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // maryk.foundationdb.options/TransactionOption.ConsistencyCheckRequiredReplicas.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // maryk.foundationdb.options/TransactionOption.ConsistencyCheckRequiredReplicas.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // maryk.foundationdb.options/TransactionOption.ConsistencyCheckRequiredReplicas.toString|toString(){}[0]
+    }
+
     final class DebugRetryLogging : maryk.foundationdb.options/TransactionOption { // maryk.foundationdb.options/TransactionOption.DebugRetryLogging|null[0]
         constructor <init>(kotlin/String) // maryk.foundationdb.options/TransactionOption.DebugRetryLogging.<init>|<init>(kotlin.String){}[0]
 
@@ -663,6 +679,10 @@ sealed interface maryk.foundationdb.options/TransactionOption { // maryk.foundat
 
     final object DurabilityRisky : maryk.foundationdb.options/TransactionOption { // maryk.foundationdb.options/TransactionOption.DurabilityRisky|null[0]
         final fun applyTo(maryk.foundationdb/TransactionOptionSink) // maryk.foundationdb.options/TransactionOption.DurabilityRisky.applyTo|applyTo(maryk.foundationdb.TransactionOptionSink){}[0]
+    }
+
+    final object EnableReplicaConsistencyCheck : maryk.foundationdb.options/TransactionOption { // maryk.foundationdb.options/TransactionOption.EnableReplicaConsistencyCheck|null[0]
+        final fun applyTo(maryk.foundationdb/TransactionOptionSink) // maryk.foundationdb.options/TransactionOption.EnableReplicaConsistencyCheck.applyTo|applyTo(maryk.foundationdb.TransactionOptionSink){}[0]
     }
 
     final object ExpensiveClearCostEstimationEnable : maryk.foundationdb.options/TransactionOption { // maryk.foundationdb.options/TransactionOption.ExpensiveClearCostEstimationEnable|null[0]
@@ -935,11 +955,13 @@ final class maryk.foundationdb.options/TransactionOptionBuilder { // maryk.found
     final fun causalReadDisable() // maryk.foundationdb.options/TransactionOptionBuilder.causalReadDisable|causalReadDisable(){}[0]
     final fun causalReadRisky() // maryk.foundationdb.options/TransactionOptionBuilder.causalReadRisky|causalReadRisky(){}[0]
     final fun causalWriteRisky() // maryk.foundationdb.options/TransactionOptionBuilder.causalWriteRisky|causalWriteRisky(){}[0]
+    final fun consistencyCheckRequiredReplicas(kotlin/Long) // maryk.foundationdb.options/TransactionOptionBuilder.consistencyCheckRequiredReplicas|consistencyCheckRequiredReplicas(kotlin.Long){}[0]
     final fun debugRetryLogging(kotlin/String) // maryk.foundationdb.options/TransactionOptionBuilder.debugRetryLogging|debugRetryLogging(kotlin.String){}[0]
     final fun debugTransactionIdentifier(kotlin/String) // maryk.foundationdb.options/TransactionOptionBuilder.debugTransactionIdentifier|debugTransactionIdentifier(kotlin.String){}[0]
     final fun durabilityDatacenter() // maryk.foundationdb.options/TransactionOptionBuilder.durabilityDatacenter|durabilityDatacenter(){}[0]
     final fun durabilityDevNullIsWebScale() // maryk.foundationdb.options/TransactionOptionBuilder.durabilityDevNullIsWebScale|durabilityDevNullIsWebScale(){}[0]
     final fun durabilityRisky() // maryk.foundationdb.options/TransactionOptionBuilder.durabilityRisky|durabilityRisky(){}[0]
+    final fun enableReplicaConsistencyCheck() // maryk.foundationdb.options/TransactionOptionBuilder.enableReplicaConsistencyCheck|enableReplicaConsistencyCheck(){}[0]
     final fun expensiveClearCostEstimationEnable() // maryk.foundationdb.options/TransactionOptionBuilder.expensiveClearCostEstimationEnable|expensiveClearCostEstimationEnable(){}[0]
     final fun includePortInAddress() // maryk.foundationdb.options/TransactionOptionBuilder.includePortInAddress|includePortInAddress(){}[0]
     final fun initializeNewDatabase() // maryk.foundationdb.options/TransactionOptionBuilder.initializeNewDatabase|initializeNewDatabase(){}[0]
@@ -1093,7 +1115,7 @@ final class maryk.foundationdb.tuple/Versionstamp : kotlin/Comparable<maryk.foun
     }
 }
 
-final class maryk.foundationdb/Database : maryk.foundationdb/TransactionContext { // maryk.foundationdb/Database|null[0]
+final class maryk.foundationdb/Database : kotlin/AutoCloseable, maryk.foundationdb/TransactionContext { // maryk.foundationdb/Database|null[0]
     final fun <#A1: kotlin/Any?> read(kotlin/Function1<maryk.foundationdb/ReadTransaction, #A1>): #A1 // maryk.foundationdb/Database.read|read(kotlin.Function1<maryk.foundationdb.ReadTransaction,0:0>){0§<kotlin.Any?>}[0]
     final fun <#A1: kotlin/Any?> readAsync(kotlin/Function1<maryk.foundationdb/ReadTransaction, maryk.foundationdb/FdbFuture<#A1>>): maryk.foundationdb/FdbFuture<#A1> // maryk.foundationdb/Database.readAsync|readAsync(kotlin.Function1<maryk.foundationdb.ReadTransaction,maryk.foundationdb.FdbFuture<0:0>>){0§<kotlin.Any?>}[0]
     final fun <#A1: kotlin/Any?> run(kotlin/Function1<maryk.foundationdb/Transaction, #A1>): #A1 // maryk.foundationdb/Database.run|run(kotlin.Function1<maryk.foundationdb.Transaction,0:0>){0§<kotlin.Any?>}[0]
@@ -1104,6 +1126,7 @@ final class maryk.foundationdb/Database : maryk.foundationdb/TransactionContext 
     final fun blobbifyRangeBlocking(maryk.foundationdb/Range): maryk.foundationdb/FdbFuture<kotlin/Boolean> // maryk.foundationdb/Database.blobbifyRangeBlocking|blobbifyRangeBlocking(maryk.foundationdb.Range){}[0]
     final fun close() // maryk.foundationdb/Database.close|close(){}[0]
     final fun createTransaction(): maryk.foundationdb/Transaction // maryk.foundationdb/Database.createTransaction|createTransaction(){}[0]
+    final fun createTransaction(maryk.foundationdb/EventKeeper): maryk.foundationdb/Transaction // maryk.foundationdb/Database.createTransaction|createTransaction(maryk.foundationdb.EventKeeper){}[0]
     final fun flushBlobRange(kotlin/ByteArray, kotlin/ByteArray, kotlin/Boolean): maryk.foundationdb/FdbFuture<kotlin/Boolean> // maryk.foundationdb/Database.flushBlobRange|flushBlobRange(kotlin.ByteArray;kotlin.ByteArray;kotlin.Boolean){}[0]
     final fun flushBlobRange(kotlin/ByteArray, kotlin/ByteArray, kotlin/Boolean, kotlin/Long): maryk.foundationdb/FdbFuture<kotlin/Boolean> // maryk.foundationdb/Database.flushBlobRange|flushBlobRange(kotlin.ByteArray;kotlin.ByteArray;kotlin.Boolean;kotlin.Long){}[0]
     final fun flushBlobRange(maryk.foundationdb/Range, kotlin/Boolean = ..., kotlin/Long = ...): maryk.foundationdb/FdbFuture<kotlin/Boolean> // maryk.foundationdb/Database.flushBlobRange|flushBlobRange(maryk.foundationdb.Range;kotlin.Boolean;kotlin.Long){}[0]
@@ -1154,6 +1177,7 @@ final class maryk.foundationdb/FDB { // maryk.foundationdb/FDB|null[0]
     final fun getAPIVersion(): kotlin/Int // maryk.foundationdb/FDB.getAPIVersion|getAPIVersion(){}[0]
     final fun open(): maryk.foundationdb/Database // maryk.foundationdb/FDB.open|open(){}[0]
     final fun open(kotlin/String): maryk.foundationdb/Database // maryk.foundationdb/FDB.open|open(kotlin.String){}[0]
+    final fun open(kotlin/String? = ..., maryk.foundationdb/EventKeeper): maryk.foundationdb/Database // maryk.foundationdb/FDB.open|open(kotlin.String?;maryk.foundationdb.EventKeeper){}[0]
     final fun options(): maryk.foundationdb/NetworkOptions // maryk.foundationdb/FDB.options|options(){}[0]
     final fun setUnclosedWarning(kotlin/Boolean) // maryk.foundationdb/FDB.setUnclosedWarning|setUnclosedWarning(kotlin.Boolean){}[0]
     final fun shutdown() // maryk.foundationdb/FDB.shutdown|shutdown(){}[0]
@@ -1274,6 +1298,7 @@ final class maryk.foundationdb/NetworkOptions { // maryk.foundationdb/NetworkOpt
     final fun setTLSCaPath(kotlin/String) // maryk.foundationdb/NetworkOptions.setTLSCaPath|setTLSCaPath(kotlin.String){}[0]
     final fun setTLSCertBytes(kotlin/ByteArray) // maryk.foundationdb/NetworkOptions.setTLSCertBytes|setTLSCertBytes(kotlin.ByteArray){}[0]
     final fun setTLSCertPath(kotlin/String) // maryk.foundationdb/NetworkOptions.setTLSCertPath|setTLSCertPath(kotlin.String){}[0]
+    final fun setTLSDisablePlaintextConnection() // maryk.foundationdb/NetworkOptions.setTLSDisablePlaintextConnection|setTLSDisablePlaintextConnection(){}[0]
     final fun setTLSKeyBytes(kotlin/ByteArray) // maryk.foundationdb/NetworkOptions.setTLSKeyBytes|setTLSKeyBytes(kotlin.ByteArray){}[0]
     final fun setTLSKeyPath(kotlin/String) // maryk.foundationdb/NetworkOptions.setTLSKeyPath|setTLSKeyPath(kotlin.String){}[0]
     final fun setTLSPassword(kotlin/String) // maryk.foundationdb/NetworkOptions.setTLSPassword|setTLSPassword(kotlin.String){}[0]
@@ -1349,7 +1374,7 @@ final class maryk.foundationdb/RangeResultSummary { // maryk.foundationdb/RangeR
     final fun toString(): kotlin/String // maryk.foundationdb/RangeResultSummary.toString|toString(){}[0]
 }
 
-final class maryk.foundationdb/Tenant : maryk.foundationdb/TransactionContext { // maryk.foundationdb/Tenant|null[0]
+final class maryk.foundationdb/Tenant : kotlin/AutoCloseable, maryk.foundationdb/TransactionContext { // maryk.foundationdb/Tenant|null[0]
     final fun <#A1: kotlin/Any?> read(kotlin/Function1<maryk.foundationdb/ReadTransaction, #A1>): #A1 // maryk.foundationdb/Tenant.read|read(kotlin.Function1<maryk.foundationdb.ReadTransaction,0:0>){0§<kotlin.Any?>}[0]
     final fun <#A1: kotlin/Any?> readAsync(kotlin/Function1<maryk.foundationdb/ReadTransaction, maryk.foundationdb/FdbFuture<#A1>>): maryk.foundationdb/FdbFuture<#A1> // maryk.foundationdb/Tenant.readAsync|readAsync(kotlin.Function1<maryk.foundationdb.ReadTransaction,maryk.foundationdb.FdbFuture<0:0>>){0§<kotlin.Any?>}[0]
     final fun <#A1: kotlin/Any?> run(kotlin/Function1<maryk.foundationdb/Transaction, #A1>): #A1 // maryk.foundationdb/Tenant.run|run(kotlin.Function1<maryk.foundationdb.Transaction,0:0>){0§<kotlin.Any?>}[0]
@@ -1378,7 +1403,7 @@ final class maryk.foundationdb/Tenant : maryk.foundationdb/TransactionContext { 
     final fun waitPurgeGranulesComplete(kotlin/ByteArray): maryk.foundationdb/FdbFuture<kotlin/Unit> // maryk.foundationdb/Tenant.waitPurgeGranulesComplete|waitPurgeGranulesComplete(kotlin.ByteArray){}[0]
 }
 
-final class maryk.foundationdb/Transaction : maryk.foundationdb/ReadTransaction, maryk.foundationdb/TransactionContext { // maryk.foundationdb/Transaction|null[0]
+final class maryk.foundationdb/Transaction : kotlin/AutoCloseable, maryk.foundationdb/ReadTransaction, maryk.foundationdb/TransactionContext { // maryk.foundationdb/Transaction|null[0]
     final fun <#A1: kotlin/Any?> read(kotlin/Function1<maryk.foundationdb/ReadTransaction, #A1>): #A1 // maryk.foundationdb/Transaction.read|read(kotlin.Function1<maryk.foundationdb.ReadTransaction,0:0>){0§<kotlin.Any?>}[0]
     final fun <#A1: kotlin/Any?> readAsync(kotlin/Function1<maryk.foundationdb/ReadTransaction, maryk.foundationdb/FdbFuture<#A1>>): maryk.foundationdb/FdbFuture<#A1> // maryk.foundationdb/Transaction.readAsync|readAsync(kotlin.Function1<maryk.foundationdb.ReadTransaction,maryk.foundationdb.FdbFuture<0:0>>){0§<kotlin.Any?>}[0]
     final fun <#A1: kotlin/Any?> run(kotlin/Function1<maryk.foundationdb/Transaction, #A1>): #A1 // maryk.foundationdb/Transaction.run|run(kotlin.Function1<maryk.foundationdb.Transaction,0:0>){0§<kotlin.Any?>}[0]
@@ -1422,11 +1447,13 @@ final class maryk.foundationdb/TransactionOptions : maryk.foundationdb/Transacti
     final fun setCausalReadDisable() // maryk.foundationdb/TransactionOptions.setCausalReadDisable|setCausalReadDisable(){}[0]
     final fun setCausalReadRisky() // maryk.foundationdb/TransactionOptions.setCausalReadRisky|setCausalReadRisky(){}[0]
     final fun setCausalWriteRisky() // maryk.foundationdb/TransactionOptions.setCausalWriteRisky|setCausalWriteRisky(){}[0]
+    final fun setConsistencyCheckRequiredReplicas(kotlin/Long) // maryk.foundationdb/TransactionOptions.setConsistencyCheckRequiredReplicas|setConsistencyCheckRequiredReplicas(kotlin.Long){}[0]
     final fun setDebugRetryLogging(kotlin/String) // maryk.foundationdb/TransactionOptions.setDebugRetryLogging|setDebugRetryLogging(kotlin.String){}[0]
     final fun setDebugTransactionIdentifier(kotlin/String) // maryk.foundationdb/TransactionOptions.setDebugTransactionIdentifier|setDebugTransactionIdentifier(kotlin.String){}[0]
     final fun setDurabilityDatacenter() // maryk.foundationdb/TransactionOptions.setDurabilityDatacenter|setDurabilityDatacenter(){}[0]
     final fun setDurabilityDevNullIsWebScale() // maryk.foundationdb/TransactionOptions.setDurabilityDevNullIsWebScale|setDurabilityDevNullIsWebScale(){}[0]
     final fun setDurabilityRisky() // maryk.foundationdb/TransactionOptions.setDurabilityRisky|setDurabilityRisky(){}[0]
+    final fun setEnableReplicaConsistencyCheck() // maryk.foundationdb/TransactionOptions.setEnableReplicaConsistencyCheck|setEnableReplicaConsistencyCheck(){}[0]
     final fun setExpensiveClearCostEstimationEnable() // maryk.foundationdb/TransactionOptions.setExpensiveClearCostEstimationEnable|setExpensiveClearCostEstimationEnable(){}[0]
     final fun setIncludePortInAddress() // maryk.foundationdb/TransactionOptions.setIncludePortInAddress|setIncludePortInAddress(){}[0]
     final fun setInitializeNewDatabase() // maryk.foundationdb/TransactionOptions.setInitializeNewDatabase|setInitializeNewDatabase(){}[0]
@@ -1641,6 +1668,9 @@ final object maryk.foundationdb/ApiVersion { // maryk.foundationdb/ApiVersion|nu
 }
 
 final object maryk.foundationdb/ByteArrayUtil { // maryk.foundationdb/ByteArrayUtil|null[0]
+    final val EMPTY_BYTES // maryk.foundationdb/ByteArrayUtil.EMPTY_BYTES|{}EMPTY_BYTES[0]
+        final fun <get-EMPTY_BYTES>(): kotlin/ByteArray // maryk.foundationdb/ByteArrayUtil.EMPTY_BYTES.<get-EMPTY_BYTES>|<get-EMPTY_BYTES>(){}[0]
+
     final fun comparator(): kotlin/Comparator<kotlin/ByteArray> // maryk.foundationdb/ByteArrayUtil.comparator|comparator(){}[0]
     final fun compareUnsigned(kotlin/ByteArray, kotlin/ByteArray): kotlin/Int // maryk.foundationdb/ByteArrayUtil.compareUnsigned|compareUnsigned(kotlin.ByteArray;kotlin.ByteArray){}[0]
     final fun decodeInt(kotlin/ByteArray): kotlin/Long // maryk.foundationdb/ByteArrayUtil.decodeInt|decodeInt(kotlin.ByteArray){}[0]

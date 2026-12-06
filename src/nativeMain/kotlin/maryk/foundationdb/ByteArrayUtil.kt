@@ -1,6 +1,8 @@
 package maryk.foundationdb
 
 actual object ByteArrayUtil {
+    actual val EMPTY_BYTES: ByteArray = ByteArray(0)
+
     private val HEX = charArrayOf('0','1','2','3','4','5','6','7','8','9','a','b','c','d','e','f')
 
     actual fun join(vararg parts: ByteArray): ByteArray =

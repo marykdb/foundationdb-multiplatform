@@ -9,6 +9,12 @@ import kotlin.test.assertFailsWith
 
 class ByteArrayUtilTest {
     @Test
+    fun emptyBytesMatchesTheSharedEmptyValue() {
+        assertTrue(ByteArrayUtil.EMPTY_BYTES.isEmpty())
+        assertTrue(ByteArrayUtil.EMPTY_BYTES === ByteArrayUtil.EMPTY_BYTES)
+    }
+
+    @Test
     fun joinConcatenatesBytes() {
         val joined = ByteArrayUtil.join("ab".encodeToByteArray(), "cd".encodeToByteArray())
         assertContentEquals("abcd".encodeToByteArray(), joined)

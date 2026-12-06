@@ -20,20 +20,22 @@ actual class FDB private constructor() {
 
     actual fun open(clusterFilePath: String): Database = openInternal(clusterFilePath)
 
-    private fun openInternal(clusterFile: String?): Database = memScoped {
+    actual fun open(clusterFilePath: String?, events: EventKeeper): Database = openInternal(clusterFilePath, events)
+
+    private fun openInternal(clusterFile: String?, events: EventKeeper? = null): Database = memScoped {
         NativeEnvironment.ensureNetwork()
         val outDatabase = allocPointerTo<FDBDatabase>()
         checkError(fdb_create_database(clusterFile, outDatabase.ptr))
         val pointer = outDatabase.value ?: error("fdb_create_database returned null pointer")
         try {
-            Database(pointer)
+            Database(pointer, events)
         } catch (throwable: Throwable) {
             fdb_database_destroy(pointer)
             throw throwable
         }
     }
 
-    actual fun setUnclosedWarning(enabled: Boolean) {}
+    actual fun setUnclosedWarning(enabled: Boolean) = NativeUnclosedWarnings.setEnabled(enabled)
 
     actual fun startNetwork() = NativeEnvironment.ensureNetwork()
     actual fun stopNetwork() = NativeEnvironment.shutdown()

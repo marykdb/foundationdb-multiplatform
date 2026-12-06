@@ -27,6 +27,7 @@ import foundationdb.c.FDB_NET_OPTION_CALLBACKS_ON_EXTERNAL_THREADS
 import foundationdb.c.FDB_NET_OPTION_DISABLE_MULTI_VERSION_CLIENT_API
 
 import foundationdb.c.FDB_NET_OPTION_TLS_PASSWORD
+import foundationdb.c.FDB_NET_OPTION_TLS_DISABLE_PLAINTEXT_CONNECTION
 
 import foundationdb.c.FDB_NET_OPTION_TLS_CA_PATH
 
@@ -145,6 +146,7 @@ actual class NetworkOptions internal constructor(private val native: Unit = Unit
     actual fun setTLSCaBytes(value: ByteArray) = set(FDB_NET_OPTION_TLS_CA_BYTES, value)
     actual fun setTLSCaPath(value: String) = set(FDB_NET_OPTION_TLS_CA_PATH, value)
     actual fun setTLSPassword(value: String) = set(FDB_NET_OPTION_TLS_PASSWORD, value)
+    actual fun setTLSDisablePlaintextConnection() = set(FDB_NET_OPTION_TLS_DISABLE_PLAINTEXT_CONNECTION)
     actual fun setDisableMultiVersionClientApi() = set(FDB_NET_OPTION_DISABLE_MULTI_VERSION_CLIENT_API)
     actual fun setCallbacksOnExternalThreads() = set(FDB_NET_OPTION_CALLBACKS_ON_EXTERNAL_THREADS)
     actual fun setExternalClientLibrary(value: String) = set(FDB_NET_OPTION_EXTERNAL_CLIENT_LIBRARY, value)
