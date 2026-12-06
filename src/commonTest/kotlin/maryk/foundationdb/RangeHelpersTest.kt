@@ -1,6 +1,7 @@
 package maryk.foundationdb
 
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
@@ -50,5 +51,14 @@ class RangeHelpersTest {
         assertFailsWith<IllegalArgumentException> {
             Range.startsWith(byteArrayOf(0xFF.toByte()))
         }
+    }
+
+    @Test
+    fun prefixRangeSnapshotsBothBoundsAtCreation() {
+        val prefix = byteArrayOf(0x10, 0x02)
+        val range = Range.startsWith(prefix)
+        prefix[1] = 0xff.toByte()
+        assertContentEquals(byteArrayOf(0x10, 0x02), range.begin)
+        assertContentEquals(byteArrayOf(0x10, 0x03), range.end)
     }
 }

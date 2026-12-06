@@ -4,7 +4,6 @@ import maryk.foundationdb.subspace.Subspace
 import maryk.foundationdb.FdbFuture
 import maryk.foundationdb.Transaction
 import maryk.foundationdb.ReadTransaction
-import maryk.foundationdb.fdbFutureFromSuspend
 
 actual class DirectoryLayer internal constructor(
     private val context: DirectoryContext
@@ -20,30 +19,22 @@ actual class DirectoryLayer internal constructor(
     ) : this(DirectoryContext(nodeSubspace, contentSubspace, allowManualPrefixes))
 
     actual fun createOrOpen(transaction: Transaction, path: List<String>): FdbFuture<DirectorySubspace> =
-        fdbFutureFromSuspend { DirectoryStore.ensureDirectory(transaction, path, ByteArray(0), context) }
+        createOrOpen(context = transaction, subpath = path)
 
     actual fun create(
         transaction: Transaction,
         path: List<String>,
         layer: ByteArray,
         prefix: ByteArray?
-    ): FdbFuture<DirectorySubspace> = fdbFutureFromSuspend {
-        DirectoryStore.createDirectory(transaction, path, layer, prefix, context)
-    }
+    ): FdbFuture<DirectorySubspace> = create(context = transaction, subpath = path, layer = layer, prefix = prefix)
 
     actual fun open(transaction: Transaction, path: List<String>): FdbFuture<DirectorySubspace> =
-        fdbFutureFromSuspend {
-            DirectoryStore.openDirectory(transaction, path, ByteArray(0), context)
-                ?: throw NoSuchDirectoryException(path)
-        }
+        open(context = transaction, subpath = path)
 
     actual fun open(readTransaction: ReadTransaction, path: List<String>): FdbFuture<DirectorySubspace> =
-        fdbFutureFromSuspend {
-            DirectoryStore.openDirectory(readTransaction, path, ByteArray(0), context)
-                ?: throw NoSuchDirectoryException(path)
-        }
+        open(context = readTransaction, subpath = path)
 
-    actual override val path: List<String> get() = context.pathPrefix
+    actual override val path: List<String> get() = context.pathPrefix.toList()
     actual override val layer: ByteArray get() = byteArrayOf()
     actual override fun getDirectoryLayer(): DirectoryLayer = this
     actual fun asDirectory(): Directory = Directory(context.pathPrefix, byteArrayOf(), context)

@@ -1,5 +1,8 @@
 package maryk.foundationdb.directory
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import maryk.foundationdb.Database
 import maryk.foundationdb.readSuspend
 import maryk.foundationdb.runSuspend
@@ -10,6 +13,8 @@ import maryk.foundationdb.Transaction
 import maryk.foundationdb.ReadTransaction
 import maryk.foundationdb.subspace.Subspace
 import maryk.foundationdb.tuple.Tuple
+
+private const val INVENTORY_READ_CONCURRENCY = 16
 
 /**
  * Offline copy into a separate directory layer/content namespace. Stop all source/destination writers.
@@ -34,6 +39,7 @@ class DirectoryTreeMigration(source: Configuration, destination: Configuration) 
     private val destinationNode = destination.node
     private val sourceContent = source.content
     private val destinationContent = destination.content
+    private val layerKey = "layer".encodeToByteArray()
     private val markerKey = destination.node + Tuple.from("foundationdb-multiplatform.offline-migration").pack()
     private val markerValue = Tuple.from(source.node, source.content, source.layout.name, destination.node, destination.content, destination.layout.name).pack()
     init {
@@ -49,7 +55,7 @@ class DirectoryTreeMigration(source: Configuration, destination: Configuration) 
         path: List<String>,
         private val storedLayer: ByteArray,
         children: List<List<String>>,
-        internal val prefix: ByteArray?,
+        internal val prefix: ByteArray,
     ) {
         private val storedPath = path.toList()
         private val storedChildren = children.map { it.toList() }
@@ -76,10 +82,13 @@ class DirectoryTreeMigration(source: Configuration, destination: Configuration) 
             val path = pending.removeAt(pending.lastIndex)
             check(seen.add(path)) { "Invalid directory inventory" }
             val entry = byPath[path] ?: error("Inventory is incomplete; inspect every named directory and partition child")
-            if (entry.isPartition) requireNoPartitionRootData(transaction, entry)
             pending.addAll(entry.children)
         }
-        check(seen.size == inventory.size) { "Inventory contains directories outside the source tree" }
+        check(seen.size == byPath.size) { "Inventory contains directories outside the source tree" }
+        // All validation uses one read version and records read conflicts in this transaction.
+        for (batch in byPath.values.chunked(INVENTORY_READ_CONCURRENCY)) {
+            coroutineScope { batch.map { entry -> async { checkSourceEntry(transaction, entry) } }.awaitAll() }
+        }
         val marker = transaction.get(markerKey).await()
         if (marker != null) { check(marker.contentEquals(markerValue)) { "Destination belongs to another migration" }; return }
         for (prefix in listOf(destinationNode, destinationContent)) {
@@ -125,88 +134,147 @@ class DirectoryTreeMigration(source: Configuration, destination: Configuration) 
         check(source.list(transaction).await().sorted() == destination.list(transaction).await().sorted()) { "Root directory list mismatch" }
     }
     suspend fun inspect(transaction: ReadTransaction, path: List<String>): Entry {
-        require(path.isNotEmpty()) { "Inspect named directories under the source root" }
-        val directory = source.open(transaction, path).await()
+        val requestedPath = path.toList()
+        require(requestedPath.isNotEmpty()) { "Inspect named directories under the source root" }
+        val directory = source.open(transaction, requestedPath).await()
         val partition = directory.layer.contentEquals(DirectoryLayer.PARTITION_LAYER)
-        val prefix = allocatedPrefix(transaction, path)
+        val prefix = findMetadataNode(transaction, requestedPath, sourceNode, sourceLayout).prefix
         if (!partition) check(prefix.contentEquals(directory.getKey())) { "Directory metadata/prefix mismatch" }
         check(ByteArrayUtil.startsWith(prefix, sourceContent)) { "Source directory escapes configured content namespace" }
         for (target in listOf(destinationNode, destinationContent)) {
             check(!ByteArrayUtil.startsWith(prefix, target) && !ByteArrayUtil.startsWith(target, prefix)) { "Destination overlaps an allocated source directory/partition" }
         }
-        val children = source.list(transaction, path).await().map { path.toList() + it }
-        return Entry(this, path.toList(), directory.layer.copyOf(), children, prefix?.copyOf())
-    }
-    private suspend fun allocatedPrefix(transaction: ReadTransaction, path: List<String>): ByteArray {
-        var nodes = Subspace(sourceNode)
-        var parent = nodes.get(nodes.getKey())
-        var prefix = byteArrayOf()
-        for (index in path.indices) {
-            prefix = transaction.get(parent.get(0).pack(path[index])).await() ?: error("Directory pointer disappeared")
-            val node = nodes.get(prefix)
-            val layer = transaction.get(node.pack("layer".encodeToByteArray())).await()
-            if (index < path.lastIndex && layer?.contentEquals(DirectoryLayer.PARTITION_LAYER) == true && sourceLayout != DirectoryLayout.LEGACY_NATIVE_FLAT_PARTITIONS) {
-                nodes = if (sourceLayout == DirectoryLayout.JAVA_CANONICAL) Subspace(prefix + byteArrayOf(0xfe.toByte())) else nodes.get(prefix)
-                parent = nodes.get(nodes.getKey())
-            } else parent = node
-        }
-        return prefix
+        val children = source.list(transaction, requestedPath).await().map { requestedPath + it }
+        return Entry(this, requestedPath, directory.layer.copyOf(), children, prefix.copyOf())
     }
 
-    /** Released Native partition roots could be packed as ordinary subspaces.
+    private class MetadataNode(val nodes: Subspace, val prefix: ByteArray) {
+        val subspace = nodes.get(prefix)
+    }
+
+    private fun metadataRoot(nodes: Subspace) = MetadataNode(nodes, nodes.getKey())
+
+    private fun partitionMetadataRoot(partition: MetadataNode, layout: DirectoryLayout): MetadataNode = when (layout) {
+        DirectoryLayout.JAVA_CANONICAL -> metadataRoot(Subspace(partition.prefix + byteArrayOf(0xfe.toByte())))
+        DirectoryLayout.LEGACY_NATIVE -> metadataRoot(partition.subspace)
+        DirectoryLayout.LEGACY_NATIVE_FLAT_PARTITIONS -> partition
+    }
+
+    private suspend fun findMetadataNode(
+        transaction: ReadTransaction, path: List<String>, nodePrefix: ByteArray, layout: DirectoryLayout,
+    ): MetadataNode {
+        var current = metadataRoot(Subspace(nodePrefix))
+        for (index in path.indices) {
+            val prefix = transaction.get(current.subspace.get(0).pack(path[index])).await() ?: error("Directory pointer disappeared")
+            current = MetadataNode(current.nodes, prefix)
+            if (index < path.lastIndex && isPartition(transaction, current)) {
+                current = partitionMetadataRoot(current, layout)
+            }
+        }
+        return current
+    }
+
+    private suspend fun isPartition(transaction: ReadTransaction, node: MetadataNode): Boolean =
+        transaction.get(node.subspace.pack(layerKey)).await()?.contentEquals(DirectoryLayer.PARTITION_LAYER) == true
+
+    private suspend fun checkSourceEntry(transaction: ReadTransaction, entry: Entry) {
+        val directory = source.open(transaction, entry.path).await()
+        check(directory.layer.contentEquals(entry.layer)) { "Source layer changed since inspection" }
+        val children = source.list(transaction, entry.path).await()
+        check(children.toSet() == entry.children.map { it.last() }.toSet()) { "Source children changed since inspection" }
+        val partition = if (entry.isPartition) findMetadataNode(transaction, entry.path, sourceNode, sourceLayout) else null
+        check((partition?.prefix ?: directory.getKey()).contentEquals(entry.prefix)) { "Source prefix changed since inspection" }
+        if (partition != null) requireNoPartitionRootData(transaction, entry, partition, sourceLayout)
+    }
+
+    /** Older bindings allowed some keys to be packed directly under a partition root.
      * Their direct data has no canonical directory destination. Fail closed, but
-     * skip canonical metadata and data owned by known children, including manual prefixes.
-     * Work is bounded by child namespaces rather than the number of child records.
+     * skip canonical metadata and data owned by known descendants, including manual prefixes.
+     * Work is bounded by directory namespaces rather than the number of records.
      */
-    private suspend fun requireNoPartitionRootData(transaction: ReadTransaction, entry: Entry) {
-        val prefix = allocatedPrefix(transaction, entry.path)
-        check(prefix.contentEquals(entry.prefix)) { "Source partition prefix changed since inspection" }
-        val childPrefixes = source.list(transaction, entry.path).await().map { child ->
-            allocatedPrefix(transaction, entry.path + child)
-        }.filter { ByteArrayUtil.startsWith(it, prefix) }
-        val ownedPrefixes = childPrefixes + if (sourceLayout == DirectoryLayout.JAVA_CANONICAL) {
-            // Canonical partition metadata is inside its raw data prefix.
-            listOf(prefix + byteArrayOf(0xfe.toByte()))
-        } else emptyList()
+    private suspend fun requireNoPartitionRootData(
+        transaction: ReadTransaction, entry: Entry, partition: MetadataNode, layout: DirectoryLayout,
+    ) {
+        val prefix = partition.prefix
+        val root = partitionMetadataRoot(partition, layout)
+        val ownedPrefixes = mutableListOf<ByteArray>()
+        if (layout == DirectoryLayout.JAVA_CANONICAL) ownedPrefixes += root.nodes.getKey()
+        val pending = ArrayDeque<MetadataNode>().apply { add(root) }
+        val visited = mutableSetOf<Subspace>()
+        while (pending.isNotEmpty()) {
+            val parents = List(minOf(pending.size, INVENTORY_READ_CONCURRENCY)) {
+                pending.removeLast().also { parent ->
+                    check(visited.add(parent.subspace)) { "Partition /${entry.path.joinToString("/")} has repeated directory metadata" }
+                }
+            }
+            val children = coroutineScope {
+                parents.map { parent -> async {
+                    transaction.getRange(parent.subspace.get(0).range()).asList().await().map { MetadataNode(parent.nodes, it.value) }
+                } }.awaitAll().flatten()
+            }
+            for (batch in children.chunked(INVENTORY_READ_CONCURRENCY)) {
+                val nested = coroutineScope { batch.map { child -> async { isPartition(transaction, child) } }.awaitAll() }
+                for ((index, child) in batch.withIndex()) {
+                    if (ByteArrayUtil.startsWith(child.prefix, prefix)) ownedPrefixes += child.prefix
+                    // Ordinary directories allocate independent prefixes for their children.
+                    // A canonical nested partition owns its entire raw prefix.
+                    if (!nested[index]) pending.add(child)
+                    else if (layout != DirectoryLayout.JAVA_CANONICAL) pending.add(partitionMetadataRoot(child, layout))
+                }
+            }
+        }
         val end = Range.startsWith(prefix).end
         var begin = prefix
-        while (ByteArrayUtil.compareUnsigned(begin, end) < 0) {
-            val row = transaction.getRange(begin, end, 1).asList().await().firstOrNull() ?: return
-            val owner = ownedPrefixes.firstOrNull { ByteArrayUtil.startsWith(row.key, it) }
-            check(owner != null) {
-                "Partition /${entry.path.joinToString("/")} contains direct user data; " +
-                    "move it into an ordinary directory before migrating this tree"
+        val gaps = mutableListOf<Range>()
+        for (owned in ownedPrefixes.sortedWith(ByteArrayUtil.comparator())) {
+            if (ByteArrayUtil.compareUnsigned(begin, owned) < 0) gaps += Range(begin, owned)
+            val ownedEnd = Range.startsWith(owned).end
+            if (ByteArrayUtil.compareUnsigned(begin, ownedEnd) < 0) begin = ownedEnd
+        }
+        if (ByteArrayUtil.compareUnsigned(begin, end) < 0) gaps += Range(begin, end)
+        for (batch in gaps.chunked(INVENTORY_READ_CONCURRENCY)) {
+            coroutineScope {
+                batch.map { gap -> async {
+                    check(transaction.getRange(gap, 1).asList().await().isEmpty()) {
+                        "Partition /${entry.path.joinToString("/")} contains direct user data; " +
+                            "move it into an ordinary directory before migrating this tree"
+                    }
+                } }.awaitAll()
             }
-            begin = Range.startsWith(owner).end
         }
     }
 
     suspend fun copyBatch(transaction: Transaction, entry: Entry, afterSuffix: ByteArray? = null, keyLimit: Int = 100, byteLimit: Int = 1_000_000): Progress {
         require(entry.owner === this)
-        checkPrepared(transaction)
         require(keyLimit in 1..1000 && byteLimit in 1..4_000_000)
-        val current = source.open(transaction, entry.path).await()
-        check(current.layer.contentEquals(entry.layer)) { "Source layer changed since inspection" }
-        if (entry.isPartition) requireNoPartitionRootData(transaction, entry)
-        else check(current.getKey().contentEquals(entry.prefix!!)) { "Source prefix changed since inspection" }
+        val cursor = afterSuffix?.copyOf()
+        checkPrepared(transaction)
+        checkSourceEntry(transaction, entry)
         val target = destination.createOrOpen(transaction, entry.path, entry.layer).await()
         check(target.layer.contentEquals(entry.layer)) { "Destination layer differs from inspected source" }
-        check(source.list(transaction, entry.path).await().toSet() == entry.children.map { it.last() }.toSet()) { "Source children changed since inspection" }
         if (entry.isPartition) return Progress(0, null, true)
         val targetPrefix = target.getKey()
         check(ByteArrayUtil.startsWith(targetPrefix, destinationContent)) { "Destination directory escapes configured content namespace" }
-        val prefix = entry.prefix!!
-        val begin = if (afterSuffix == null) prefix else prefix + afterSuffix + byteArrayOf(0)
+        val prefix = entry.prefix
+        val begin = if (cursor == null) prefix else prefix + cursor + byteArrayOf(0)
         val iterator = transaction.getRange(begin, Range.startsWith(prefix).end, keyLimit + 1).iterator()
         val rows = mutableListOf<KeyValue>()
         var bytes = 0L
         var more = false
         try {
             while (iterator.onHasNext().await()) {
+                if (rows.size == keyLimit) {
+                    more = true
+                    break
+                }
                 val row = iterator.next()
-                val cost = row.key.size.toLong() + row.value.size + targetPrefix.size
-                require(cost <= byteLimit) { "Single key exceeds migration byte limit" }
-                if (rows.size == keyLimit || bytes + cost > byteLimit) { more = true; break }
+                val targetKeySize = targetPrefix.size.toLong() + row.key.size - prefix.size
+                val cost = row.key.size + row.value.size + targetKeySize
+                if (bytes + cost > byteLimit) {
+                    require(rows.isNotEmpty()) { "Single key exceeds migration byte limit" }
+                    more = true
+                    break
+                }
                 rows += row
                 bytes += cost
             }
@@ -217,31 +285,33 @@ class DirectoryTreeMigration(source: Configuration, destination: Configuration) 
             check(existing == null || existing.contentEquals(rows[index].value)) { "Destination data collision" }
         }
         for (index in rows.indices) transaction.set(targets[index], rows[index].value)
-        return Progress(rows.size, rows.lastOrNull()?.key?.copyOfRange(prefix.size, rows.last().key.size) ?: afterSuffix, !more)
+        return Progress(rows.size, rows.lastOrNull()?.key?.let { it.copyOfRange(prefix.size, it.size) } ?: cursor, !more)
     }
     /** Compare named directory bytes; partition namespaces must contain only metadata/child data. */
     suspend fun verifyBatch(transaction: ReadTransaction, entry: Entry, afterSuffix: ByteArray? = null, keyLimit: Int = 100): Progress {
         require(entry.owner === this && keyLimit in 1..1000)
+        val cursor = afterSuffix?.copyOf()
         checkPrepared(transaction)
-        val from = source.open(transaction, entry.path).await()
+        checkSourceEntry(transaction, entry)
         val to = destination.open(transaction, entry.path).await()
-        check(from.layer.contentEquals(entry.layer) && from.layer.contentEquals(to.layer)) { "Layer mismatch" }
-        if (entry.isPartition) requireNoPartitionRootData(transaction, entry)
-        else {
-            check(from.getKey().contentEquals(entry.prefix!!)) { "Source prefix changed since inspection" }
-            check(ByteArrayUtil.startsWith(to.getKey(), destinationContent)) { "Destination escapes configured namespace" }
+        check(to.layer.contentEquals(entry.layer)) { "Layer mismatch" }
+        check(destination.list(transaction, entry.path).await().toSet() == entry.children.map { it.last() }.toSet()) { "Child directory mismatch" }
+        if (entry.isPartition) {
+            val target = findMetadataNode(transaction, entry.path, destinationNode, destinationLayout)
+            check(ByteArrayUtil.startsWith(target.prefix, destinationContent)) { "Destination escapes configured namespace" }
+            requireNoPartitionRootData(transaction, entry, target, destinationLayout)
+            return Progress(0, null, true)
         }
-        check(source.list(transaction, entry.path).await().sorted() == destination.list(transaction, entry.path).await().sorted()) { "Child directory mismatch" }
-        if (entry.isPartition) return Progress(0, null, true)
-        val sourcePrefix = from.getKey()
+        val sourcePrefix = entry.prefix
         val targetPrefix = to.getKey()
-        val sourceRows = transaction.getRange(if (afterSuffix == null) sourcePrefix else sourcePrefix + afterSuffix + byteArrayOf(0), Range.startsWith(sourcePrefix).end, keyLimit + 1).asList().await()
-        val targetRows = transaction.getRange(if (afterSuffix == null) targetPrefix else targetPrefix + afterSuffix + byteArrayOf(0), Range.startsWith(targetPrefix).end, keyLimit + 1).asList().await()
+        check(ByteArrayUtil.startsWith(targetPrefix, destinationContent)) { "Destination escapes configured namespace" }
+        val sourceRows = transaction.getRange(if (cursor == null) sourcePrefix else sourcePrefix + cursor + byteArrayOf(0), Range.startsWith(sourcePrefix).end, keyLimit + 1).asList().await()
+        val targetRows = transaction.getRange(if (cursor == null) targetPrefix else targetPrefix + cursor + byteArrayOf(0), Range.startsWith(targetPrefix).end, keyLimit + 1).asList().await()
         check(sourceRows.size == targetRows.size) { "Key count mismatch" }
         for (index in sourceRows.indices) {
             check(sourceRows[index].key.copyOfRange(sourcePrefix.size, sourceRows[index].key.size).contentEquals(targetRows[index].key.copyOfRange(targetPrefix.size, targetRows[index].key.size)) && sourceRows[index].value.contentEquals(targetRows[index].value)) { "Key/value mismatch" }
         }
         val compared = sourceRows.take(keyLimit)
-        return Progress(compared.size, compared.lastOrNull()?.key?.copyOfRange(sourcePrefix.size, compared.last().key.size) ?: afterSuffix, sourceRows.size <= keyLimit)
+        return Progress(compared.size, compared.lastOrNull()?.key?.let { it.copyOfRange(sourcePrefix.size, it.size) } ?: cursor, sourceRows.size <= keyLimit)
     }
 }

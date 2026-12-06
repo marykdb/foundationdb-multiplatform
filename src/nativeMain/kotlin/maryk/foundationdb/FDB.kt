@@ -47,7 +47,10 @@ actual class FDB private constructor() {
 
         actual fun isAPIVersionSelected(): Boolean = NativeEnvironment.isApiSelected()
 
-        actual fun instance(): FDB = instance
+        actual fun instance(): FDB {
+            NativeEnvironment.selectedApiVersion()
+            return instance
+        }
 
         actual fun selectAPIVersion(version: Int): FDB {
             NativeEnvironment.ensureApiVersion(version)

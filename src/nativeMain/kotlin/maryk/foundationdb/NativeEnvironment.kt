@@ -17,7 +17,6 @@ import kotlin.native.concurrent.Worker
 internal object NativeEnvironment {
     private val stateLock = AtomicInt(0)
     private var apiVersion: Int? = null
-    private var requestedApiVersion: Int? = null
     private var networkWorker: Worker? = null
     private var networkStopped = false
 
@@ -46,7 +45,7 @@ internal object NativeEnvironment {
         }
     }
 
-    fun selectedApiVersion(): Int = withStateLock { checkNotNull(apiVersion) { "API version is not selected" } }
+    fun selectedApiVersion(): Int = withStateLock { apiVersion ?: throw FDBException("API version is not set", 2200) }
 
     fun isApiSelected(): Boolean = withStateLock { apiVersion != null }
 
@@ -61,9 +60,9 @@ internal object NativeEnvironment {
             networkWorker?.let {
                 checkError(fdb_stop_network())
                 it.requestTermination().result
-                networkStopped = true
             }
             networkWorker = null
+            networkStopped = true
         }
         resetNativeFutureScope()
     }
@@ -73,10 +72,9 @@ internal object NativeEnvironment {
         if (apiVersion == null) {
             checkError(fdb_select_api_version_impl(requested, DEFAULT_API_VERSION))
             apiVersion = requested
-            requestedApiVersion = requested
         } else if (apiVersion != requested) {
             throw IllegalArgumentException(
-                "FoundationDB API version already selected (${requestedApiVersion ?: apiVersion})."
+                "FoundationDB API version already selected ($apiVersion)."
             )
         }
     }

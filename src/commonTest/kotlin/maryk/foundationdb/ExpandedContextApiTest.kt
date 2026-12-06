@@ -1,5 +1,6 @@
 package maryk.foundationdb
 
+import kotlinx.coroutines.runBlocking
 import maryk.foundationdb.directory.asDirectory
 import maryk.foundationdb.directory.DirectoryLayer
 import maryk.foundationdb.directory.create
@@ -12,11 +13,35 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class ExpandedContextApiTest {
     private val harness = FoundationDbTestHarness()
+
+    @Test
+    fun explicitReadDoesNotRetryOrResetStagedWrites() = harness.runAndReset {
+        for (asynchronous in listOf(false, true)) {
+            val key = key("direct-read-$asynchronous")
+            val transaction = database.createTransaction()
+            try {
+                transaction.set(key, byteArrayOf(1))
+                var attempts = 0
+                val read: (ReadTransaction) -> Unit = {
+                    if (++attempts == 1) throw FDBException("injected conflict", 1020)
+                }
+                val failure = assertFailsWith<FDBException> {
+                    if (asynchronous) transaction.readAsync { completedFdbFuture(read(it)) }.await()
+                    else transaction.read(read)
+                }
+                assertEquals(1020, failure.getCode())
+                assertEquals(1, attempts)
+                transaction.commit().await()
+                assertContentEquals(byteArrayOf(1), database.readSuspend { it.get(key).await() })
+            } finally { transaction.close() }
+        }
+    }
 
     @Test
     fun directTransactionsRetainTheirReplacementAfterRetry() = harness.runAndReset {
@@ -37,6 +62,24 @@ class ExpandedContextApiTest {
             transaction.commit().await()
             assertContentEquals(byteArrayOf(2), database.readSuspend { it.get(key).await() })
         } finally { transaction.close() }
+    }
+
+    @Test
+    fun managedWritesCommitAndCloseTheHandleAfterExplicitRecovery() = harness.runAndReset {
+        for (asynchronous in listOf(true, false)) {
+            val key = key("managed-recovery-$asynchronous")
+            lateinit var attempt: Transaction
+            suspend fun write(transaction: Transaction) {
+                attempt = transaction
+                transaction.onError(FDBException("injected conflict", 1020)).await()
+                transaction.set(key, byteArrayOf(1))
+            }
+            if (asynchronous) database.runSuspend { write(it) }
+            else database.run { transaction -> runBlocking { write(transaction) } }
+
+            assertContentEquals(byteArrayOf(1), database.readSuspend { it.get(key).await() })
+            assertFailsWith<IllegalStateException> { attempt.getReadVersion() }
+        }
     }
 
     @Test

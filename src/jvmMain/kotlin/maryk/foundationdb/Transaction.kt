@@ -3,6 +3,8 @@ package maryk.foundationdb
 import com.apple.foundationdb.MutationType as JavaMutationType
 import java.util.concurrent.CompletableFuture
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import java.util.concurrent.CompletionException
 import java.util.concurrent.ExecutionException
 
@@ -82,7 +84,9 @@ actual class Transaction internal constructor(
 
     actual fun onError(error: FDBException): FdbFuture<Unit> = recover(error).asCompletableFuture().mapToFdbFuture { }
 
-    private fun recover(error: Throwable): FdbFuture<Transaction> {
+    internal fun retryInNewView(error: Throwable): FdbFuture<Transaction> = recover(error, newView = true)
+
+    private fun recover(error: Throwable, newView: Boolean = false): FdbFuture<Transaction> {
         val source = synchronized(ownershipLock) {
             check(!closed) { "Transaction is closed" }
             check(!retryInFlight) { "Transaction retry is already in flight" }
@@ -93,22 +97,30 @@ actual class Transaction internal constructor(
         // This observer owns the transferred SDK transaction. Never cancel the observer:
         // even a late replacement must be installed or explicitly closed.
         source.whenComplete { replacement, failure ->
-            val discardReplacement = synchronized(ownershipLock) {
+            val recovered = synchronized(ownershipLock) {
                 retryInFlight = false
-                if (failure == null && !closed && !result.isCancelled) {
-                    delegate = replacement
-                    false
-                } else true
+                when {
+                    failure != null || closed || result.isCancelled -> null
+                    newView -> {
+                        // The Java client has invalidated the previous view and handed off its handle.
+                        Transaction(replacement).also { closed = true }
+                    }
+                    else -> {
+                        delegate = replacement
+                        this
+                    }
+                }
             }
             // Completing a future can synchronously run application callbacks.
             // Do not invoke them while holding the transaction ownership monitor.
             if (failure != null) {
                 result.completeExceptionally(failure)
-            } else if (discardReplacement) {
-                replacement.close()
-                result.completeExceptionally(CancellationException("Transaction closed during retry"))
-            } else {
-                result.complete(this)
+            } else if (recovered == null) {
+                val cancellation = CancellationException("Transaction closed during retry")
+                runCatching { replacement.close() }.exceptionOrNull()?.let(cancellation::addSuppressed)
+                result.completeExceptionally(cancellation)
+            } else if (!result.complete(recovered) && newView) {
+                recovered.close()
             }
         }
         return result.toFdbFuture()
@@ -117,11 +129,13 @@ actual class Transaction internal constructor(
     actual fun watch(key: ByteArray): FdbFuture<Unit> =
         delegate.watch(key).mapToFdbFuture { }
 
-    actual fun close() = synchronized(ownershipLock) {
-        if (!closed) {
+    actual fun close() {
+        val owned = synchronized(ownershipLock) {
+            if (closed) return
             closed = true
-            delegate.close()
+            delegate
         }
+        owned.close()
     }
 
     actual fun clearRangeStartsWith(prefix: ByteArray) = delegate.clearRangeStartsWith(prefix)
@@ -147,13 +161,17 @@ actual class Transaction internal constructor(
 
     actual override fun <T> runAsync(block: (Transaction) -> FdbFuture<T>): FdbFuture<T> =
         fdbFutureFromSuspend {
+            val context = currentCoroutineContext()
             while (true) {
+                context.ensureActive()
                 try {
                     val result = block(this@Transaction).await()
+                    context.ensureActive()
                     commit().await()
                     return@fdbFutureFromSuspend result
                 } catch (t: Throwable) {
                     if (t is FDBException) {
+                        context.ensureActive()
                         onError(t).await()
                     } else {
                         throw t

@@ -4,11 +4,17 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.TestExecutable
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
+import org.gradle.process.ExecOperations
 import java.net.URI
-import java.security.MessageDigest
+import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption.CREATE
+import java.nio.file.StandardOpenOption.WRITE
+import java.security.MessageDigest
 import java.util.Properties
+import java.util.concurrent.Semaphore
+import javax.inject.Inject
 
 plugins {
     kotlin("multiplatform") version "2.4.21"
@@ -18,6 +24,73 @@ plugins {
 
 repositories {
     mavenCentral()
+}
+
+abstract class FoundationDbTestLease : BuildService<FoundationDbTestLease.Parameters>, AutoCloseable {
+    interface Parameters : BuildServiceParameters {
+        val lockFile: RegularFileProperty
+        val pidFile: RegularFileProperty
+        val stopScript: RegularFileProperty
+    }
+
+    @get:Inject
+    protected abstract val execOperations: ExecOperations
+
+    private var channel: FileChannel? = null
+
+    @Synchronized
+    fun acquire() {
+        if (channel != null) return
+
+        processLease.acquire()
+        try {
+            val lockFile = parameters.lockFile.get().asFile.toPath()
+            Files.createDirectories(lockFile.parent)
+            val openedChannel = FileChannel.open(lockFile, CREATE, WRITE)
+            try {
+                openedChannel.lock()
+                channel = openedChannel
+            } catch (failure: Throwable) {
+                openedChannel.close()
+                throw failure
+            }
+        } catch (failure: Throwable) {
+            processLease.release()
+            throw failure
+        }
+    }
+
+    fun stopBeforeClean() {
+        if (parameters.pidFile.get().asFile.isFile) {
+            execOperations.exec { commandLine("bash", parameters.stopScript.get().asFile.absolutePath) }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        val heldChannel = channel ?: return
+        channel = null
+        try {
+            heldChannel.close()
+        } finally {
+            processLease.release()
+        }
+    }
+
+    private companion object {
+        val processLease = Semaphore(1)
+    }
+}
+
+class FoundationDbTestLeaseAction(
+    private val lease: Provider<FoundationDbTestLease>,
+    private val stopBeforeClean: Boolean = false,
+) : Action<Task> {
+    override fun execute(task: Task) {
+        val serverLease = lease.get()
+        serverLease.acquire()
+        if (stopBeforeClean) serverLease.stopBeforeClean()
+    }
 }
 
 val localPropertiesFile = rootProject.file("local.properties")
@@ -36,6 +109,15 @@ if (localPropertiesFile.isFile) {
 val coroutinesVersion = "1.11.0"
 val foundationDbDir = rootProject.projectDir.resolve("foundationdb")
 val foundationDbScriptsDir = foundationDbDir.resolve("scripts")
+val foundationDbTestDirectory = layout.projectDirectory.dir("build/testdatastore")
+val foundationDbTestClusterFile = foundationDbTestDirectory.file("fdb.cluster").asFile.absolutePath
+val foundationDbStopScript = foundationDbScriptsDir.resolve("stop-fdb-for-tests.sh")
+val foundationDbTestLease = gradle.sharedServices.registerIfAbsent("foundationDbTestLease", FoundationDbTestLease::class) {
+    // Keep the lock outside the build directory so clean cannot remove it.
+    parameters.lockFile.set(layout.projectDirectory.file(".gradle/foundationdb-test.lock"))
+    parameters.pidFile.set(foundationDbTestDirectory.file("fdbserver.pid"))
+    parameters.stopScript.set(foundationDbStopScript)
+}
 val foundationDbVersion = "7.3.81"
 val foundationDbJavaVersion = foundationDbVersion
 val foundationDbNativeDir = layout.buildDirectory.dir("foundationdb")
@@ -52,28 +134,24 @@ val foundationDbHeadersIncludeDir = foundationDbHeadersDir.map { it.dir("include
 val downloadFoundationDbHeaders = tasks.register("downloadFoundationDbHeaders") {
     val requestedHeadersUrl =
         "https://github.com/apple/foundationdb/releases/download/$foundationDbVersion/fdb-headers-$foundationDbVersion.tar.gz"
-    val includeDirProvider = foundationDbHeadersIncludeDir
+    val headerRoot = foundationDbHeadersDir
     inputs.property("version", foundationDbVersion)
-    outputs.dir(includeDirProvider)
+    outputs.dir(headerRoot)
     doLast {
-        val includeDir = includeDirProvider.get().asFile
-        val marker = includeDir.parentFile.resolve(".version")
-        val requiredHeaders = listOf("fdb_c.h", "fdb_c_options.g.h", "fdb_c_apiversion.g.h", "fdb.options", "fdb_c_types.h")
-        val markerMatches = marker.isFile && marker.readText().trim() == foundationDbVersion && includeDir.isDirectory
-        val headersPresent = requiredHeaders.all { includeDir.resolve(it).isFile }
-        if (markerMatches && headersPresent) {
-            return@doLast
+        fun download(url: String, destination: File) {
+            val connection = URI(url).toURL().openConnection().apply {
+                connectTimeout = 15_000
+                readTimeout = 30_000
+            }
+            connection.getInputStream().use { input ->
+                Files.copy(input, destination.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
         }
-        includeDir.parentFile.deleteRecursively()
-        includeDir.mkdirs()
+
         val archive = temporaryDir.resolve("fdb-headers.tar.gz")
-        URI(requestedHeadersUrl).toURL().openStream().use { input ->
-            Files.copy(input, archive.toPath(), StandardCopyOption.REPLACE_EXISTING)
-        }
         val checksumFile = temporaryDir.resolve("fdb-headers.tar.gz.sha256")
-        URI("$requestedHeadersUrl.sha256").toURL().openStream().use { input ->
-            Files.copy(input, checksumFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
-        }
+        download(requestedHeadersUrl, archive)
+        download("$requestedHeadersUrl.sha256", checksumFile)
         val expectedChecksum = checksumFile.readText()
             .lineSequence()
             .flatMap { Regex("[A-Fa-f0-9]{64}").findAll(it).map { match -> match.value.lowercase() } }
@@ -85,20 +163,23 @@ val downloadFoundationDbHeaders = tasks.register("downloadFoundationDbHeaders") 
         check(actualChecksum == expectedChecksum) {
             "Checksum mismatch for $requestedHeadersUrl: expected $expectedChecksum, got $actualChecksum"
         }
-        val tree = project.tarTree(project.resources.gzip(archive))
+
+        val staged = temporaryDir.resolve("headers")
+        val includeDir = staged.resolve("include")
+        staged.deleteRecursively()
         project.copy {
-            from(tree)
+            from(project.tarTree(project.resources.gzip(archive)))
             into(includeDir)
         }
-        val extraHeaders = listOf("fdb_c_types.h")
-        val downloadBase = "https://raw.githubusercontent.com/apple/foundationdb/$foundationDbReleaseBranch/bindings/c/foundationdb"
-        extraHeaders.forEach { headerName ->
-            val targetFile = includeDir.resolve(headerName)
-            URI("$downloadBase/$headerName").toURL().openStream().use { input ->
-                Files.copy(input, targetFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
-            }
+        val typesHeaderUrl = "https://raw.githubusercontent.com/apple/foundationdb/$foundationDbReleaseBranch/bindings/c/foundationdb/fdb_c_types.h"
+        download(typesHeaderUrl, includeDir.resolve("fdb_c_types.h"))
+        val requiredHeaders = listOf("fdb_c.h", "fdb_c_options.g.h", "fdb_c_apiversion.g.h", "fdb.options", "fdb_c_types.h")
+        check(requiredHeaders.all { includeDir.resolve(it).isFile }) { "Incomplete FoundationDB $foundationDbVersion headers" }
+        staged.resolve(".version").writeText(foundationDbVersion)
+        project.sync {
+            from(staged)
+            into(headerRoot.get().asFile)
         }
-        marker.writeText(foundationDbVersion)
     }
 }
 
@@ -127,7 +208,7 @@ kotlin {
                 mapOf(
                     "DYLD_LIBRARY_PATH" to localLib,
                     "LD_LIBRARY_PATH" to localLib,
-                    "FDB_CLUSTER_FILE" to foundationDbDir.resolve("fdb.cluster").absolutePath,
+                    "FDB_CLUSTER_FILE" to foundationDbTestClusterFile,
                 )
             )
         }
@@ -164,7 +245,10 @@ kotlin {
                 if (target == linuxArm64Target && crossArmLibrary != null) {
                     inputs.file(file(crossArmLibrary).resolve("libfdb_c.so"))
                     doFirst { check(file(crossArmLibrary).resolve("libfdb_c.so").isFile) { "Missing cross-link ARM64 client library" } }
-                } else dependsOn(installFoundationDB)
+                } else {
+                    dependsOn(installFoundationDB)
+                    usesService(foundationDbTestLease)
+                }
             }
         }
     }
@@ -189,28 +273,39 @@ kotlin {
     }
 }
 
-val os = org.gradle.internal.os.OperatingSystem.current()!!
-
-val installFoundationDB by tasks.registering(Exec::class) {
+val installFoundationDB = tasks.register<Exec>("installFoundationDB") {
     group = "foundationdb"
-    description = "Install or link FoundationDB binaries into foundationdb/bin"
+    description = "Install FoundationDB binaries into foundationdb/bin"
+    mustRunAfter(tasks.named("clean"))
     environment("VERBOSE", "1")
     environment("FDB_VERSION", foundationDbVersion)
     commandLine("bash", foundationDbScriptsDir.resolve("install-foundationdb.sh").absolutePath)
+    usesService(foundationDbTestLease)
+    doFirst(FoundationDbTestLeaseAction(foundationDbTestLease))
 }
 
-val startFoundationDBForTests by tasks.registering(Exec::class) {
+val startFoundationDBForTests = tasks.register<Exec>("startFoundationDBForTests") {
     group = "verification"
     description = "Start a local fdbserver for tests"
     dependsOn(installFoundationDB)
+    environment("FDB_VERSION", foundationDbVersion)
     commandLine("bash", foundationDbScriptsDir.resolve("run-fdb-for-tests.sh").absolutePath)
+    usesService(foundationDbTestLease)
+    doFirst(FoundationDbTestLeaseAction(foundationDbTestLease))
 }
 
-val stopFoundationDBForTests by tasks.registering(Exec::class) {
+val stopFoundationDBForTests = tasks.register<Exec>("stopFoundationDBForTests") {
     group = "verification"
     description = "Stop the local fdbserver started for tests"
-    commandLine("bash", foundationDbScriptsDir.resolve("stop-fdb-for-tests.sh").absolutePath)
-    isIgnoreExitValue = true
+    mustRunAfter(startFoundationDBForTests)
+    commandLine("bash", foundationDbStopScript.absolutePath)
+    usesService(foundationDbTestLease)
+    doFirst(FoundationDbTestLeaseAction(foundationDbTestLease))
+}
+
+tasks.named("clean").configure {
+    usesService(foundationDbTestLease)
+    doFirst(FoundationDbTestLeaseAction(foundationDbTestLease, stopBeforeClean = true))
 }
 
 // NativeBinary compiler arguments realize link tasks, so configure after installFoundationDB.
@@ -223,17 +318,19 @@ kotlin.targets.withType<KotlinNativeTarget>().configureEach {
 tasks.named("jvmTest").configure {
     dependsOn(startFoundationDBForTests)
     finalizedBy(stopFoundationDBForTests)
+    usesService(foundationDbTestLease)
 }
 
 tasks.withType<KotlinNativeTest>().configureEach {
     dependsOn(startFoundationDBForTests)
     finalizedBy(stopFoundationDBForTests)
+    usesService(foundationDbTestLease)
     args = args + "--ktest_logger=SIMPLE"
     // API selection is process-wide: the older-version startup regression runs in isolation.
     val filter = providers.gradleProperty("foundationDbNativeTestFilter").orNull
         ?: "*-maryk.foundationdb.LegacyApiVersionTest.*:maryk.foundationdb.LegacyVersionstampApiTest.*:maryk.foundationdb.MetricsBenchmarkNativeTest.*"
     args = args + "--ktest_filter=$filter"
-    environment("FDB_CLUSTER_FILE", foundationDbDir.resolve("fdb.cluster").absolutePath)
+    environment("FDB_CLUSTER_FILE", foundationDbTestClusterFile)
     environment("DYLD_LIBRARY_PATH", foundationDbDir.resolve("bin/lib").absolutePath)
     environment("LD_LIBRARY_PATH", foundationDbDir.resolve("bin/lib").absolutePath)
     environment("PATH", foundationDbDir.resolve("bin").absolutePath + ":" + System.getenv("PATH"))

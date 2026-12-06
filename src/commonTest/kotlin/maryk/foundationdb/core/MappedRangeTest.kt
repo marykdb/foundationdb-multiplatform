@@ -3,10 +3,12 @@ package maryk.foundationdb.core
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import maryk.foundationdb.FoundationDbTestHarness
 import maryk.foundationdb.StreamingMode
 import maryk.foundationdb.collectMappedRange
 import maryk.foundationdb.decodeToUtf8
+import maryk.foundationdb.readSuspend
 import maryk.foundationdb.runSuspend
 import maryk.foundationdb.subspace.Subspace
 import maryk.foundationdb.tuple.Tuple
@@ -72,5 +74,29 @@ class MappedRangeTest {
         assertEquals(1, limited.values.size)
         assertEquals(1, limited.summary.keyCount)
         assertContentEquals(index.pack(Tuple.from("item-0")), limited.values.first().key)
+    }
+
+    @Test
+    fun summaryLookaheadDoesNotMapARecordBeyondTheLimit() = harness.runAndReset {
+        val records = Subspace(keyTuple("lookahead-records"))
+        val index = Subspace(keyTuple("lookahead-index"))
+        val valid = index.pack(Tuple.from("a", "record"))
+        val missingMapperField = index.pack(Tuple.from("b"))
+        database.run { transaction ->
+            transaction.set(valid, byteArrayOf())
+            transaction.set(missingMapperField, byteArrayOf())
+            transaction.set(records.pack("record"), byteArrayOf(1))
+        }
+        val mapper = Tuple.from(namespace, "lookahead-records", "{K[3]}", "{...}").pack()
+        try {
+            val result = database.readSuspend {
+                it.collectMappedRange(index.range(), mapper, limit = 1, streamingMode = StreamingMode.EXACT).await()
+            }
+            assertContentEquals(valid, result.values.single().key)
+            assertContentEquals(byteArrayOf(1), result.values.single().rangeResult.single().value)
+            assertTrue(result.hasMore)
+        } finally {
+            database.run { it.clear(index.range()); it.clear(records.range()) }
+        }
     }
 }

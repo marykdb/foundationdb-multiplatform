@@ -81,6 +81,7 @@ Additional examples live in `src/commonTest/kotlin/maryk/foundationdb` and mirro
 ## Development workflow
 
 - `./gradlew jvmTest` – installs a local FoundationDB server (macOS/Linux), starts it, and runs the JVM tests.
+  The test cluster file is generated at `build/testdatastore/fdb.cluster`.
 - `./gradlew macosArm64Test`, `macosX64Test`, `linuxX64Test` – build/link and run tests on the matching supported
   compiler host. These tasks also install FoundationDB locally if needed.
 - Linux ARM64 tests are cross-compiled on a supported compiler host and executed directly on ARM64.

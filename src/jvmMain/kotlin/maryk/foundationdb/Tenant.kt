@@ -52,14 +52,14 @@ actual class Tenant internal constructor(
     actual fun getName(): ByteArray = delegate.name.copyOf()
 
     actual override fun <T> run(block: (Transaction) -> T): T =
-        delegate.run { txn -> block(Transaction(txn)) }
+        runBlockingWithRetry(createTransaction(), block)
 
     actual override fun <T> runAsync(block: (Transaction) -> FdbFuture<T>): FdbFuture<T> =
-        runAsyncWithRetry(createTransaction(), delegate.executor, block)
+        runAsyncWithRetry(delegate.executor, createTransaction(), block)
 
     actual override fun <T> read(block: (ReadTransaction) -> T): T =
-        delegate.read { rt -> block(ReadTransaction(rt)) }
+        runBlockingWithRetry(createTransaction()) { txn -> block(ReadTransaction(txn.delegate)) }
 
     actual override fun <T> readAsync(block: (ReadTransaction) -> FdbFuture<T>): FdbFuture<T> =
-        runAsyncWithRetry(createTransaction(), delegate.executor) { txn -> block(ReadTransaction(txn.delegate)) }
+        runAsyncWithRetry(delegate.executor, createTransaction()) { txn -> block(ReadTransaction(txn.delegate)) }
 }

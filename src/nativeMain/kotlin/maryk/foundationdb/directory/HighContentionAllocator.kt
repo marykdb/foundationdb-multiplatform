@@ -1,9 +1,8 @@
 package maryk.foundationdb.directory
 
 import maryk.foundationdb.Range
+import maryk.foundationdb.ReadTransaction
 import maryk.foundationdb.Transaction
-import maryk.foundationdb.collectRange
-import maryk.foundationdb.nextKey
 import maryk.foundationdb.subspace.Subspace
 import maryk.foundationdb.tuple.Tuple
 import kotlin.random.Random
@@ -17,18 +16,9 @@ internal class HighContentionAllocator(private val subspace: Subspace) {
     private val recent = subspace.get(1)
 
     suspend fun allocate(transaction: Transaction): ByteArray {
-        var start = 0L
+        val snapshot = transaction.snapshot()
         while (true) {
-            // Find the current window start (lowest counter present)
-            val countersRange = transaction.collectRange(
-                counters.range().begin,
-                counters.range().end,
-                1,
-                reverse = false
-            ).await()
-            if (countersRange.values.isNotEmpty()) {
-                start = counters.unpack(countersRange.values[0].key).getLong(0)
-            }
+            var start = latestWindow(snapshot)
 
             var windowAdvanced = false
             while (true) {
@@ -37,16 +27,15 @@ internal class HighContentionAllocator(private val subspace: Subspace) {
                     transaction.clear(Range(recent.pack(), recent.get(start).pack()))
                 }
 
-                val inc = ONE
                 val counterKey = counters.get(start).pack()
-                transaction.atomicAdd(counterKey, inc)
-                val countBytes = transaction.get(counterKey).await()
+                transaction.atomicAdd(counterKey, ONE)
+                val countBytes = snapshot.get(counterKey).await()
                 val count = countBytes?.toLong() ?: 0L
 
                 val window = windowSize(start)
                 if (count * 2 < window) {
                     // Candidate window is sufficiently empty
-                    val prefix = pickCandidate(transaction, start, window)
+                    val prefix = pickCandidate(transaction, snapshot, start, window)
                     if (prefix != null) return Tuple.from(prefix).pack()
                     // otherwise window moved, restart outer loop
                     break
@@ -58,33 +47,22 @@ internal class HighContentionAllocator(private val subspace: Subspace) {
         }
     }
 
-    private suspend fun pickCandidate(transaction: Transaction, start: Long, window: Long): Long? {
+    private suspend fun latestWindow(snapshot: ReadTransaction): Long {
+        // Counter reads need the current window without conflicting with every concurrent increment.
+        val latest = snapshot.getRange(counters.range(), 1, reverse = true).asList().await().firstOrNull()
+        return latest?.let { counters.unpack(it.key).getLong(0) } ?: 0L
+    }
+
+    private suspend fun pickCandidate(transaction: Transaction, snapshot: ReadTransaction, start: Long, window: Long): Long? {
         while (true) {
             val candidate = Random.Default.nextLong(start, start + window)
-            val latestCounter = transaction.collectRange(
-                counters.range().begin,
-                counters.range().end,
-                1,
-                reverse = false
-            ).await()
+            if (latestWindow(snapshot) > start) return null
             val candidateKey = recent.get(candidate).pack()
             val candidateValue = transaction.get(candidateKey).await()
 
-            // Reserve the candidate in the recent subspace; mimic NEXT_WRITE_NO_WRITE_CONFLICT_RANGE
-            transaction.set(candidateKey, ByteArray(0))
-
-            val currentWindowStart = if (latestCounter.values.isNotEmpty()) {
-                counters.unpack(latestCounter.values[0].key).getLong(0)
-            } else {
-                0L
-            }
-
-            if (currentWindowStart > start) {
-                // Window advanced; caller should restart with new start
-                return null
-            }
-
+            // The ordinary candidate read conflicts with a competing reservation or window clear.
             if (candidateValue == null) {
+                transaction.set(candidateKey, ByteArray(0))
                 transaction.addWriteConflictKey(candidateKey)
                 return candidate
             }

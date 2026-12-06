@@ -129,7 +129,7 @@ internal object TupleCodec {
             return
         }
         val positive = number > 0
-        val n = TupleUtil.minimalByteCount(if (positive) number else -number)
+        val n = TupleUtil.minimalByteCount(number)
         val code = (INT_ZERO_CODE + if (positive) n else -n).toByte()
         state.addByte(code)
         val value = if (positive) number else number - 1
@@ -331,7 +331,10 @@ internal object TupleCodec {
                 is Double -> 1 + Double.SIZE_BYTES
                 is Boolean -> 1
                 is TupleInteger -> item.magnitudeSize.let { require(it <= 255); 1 + it + if (it > 8) 1 else 0 }
-                is Number -> 1 + TupleUtil.minimalByteCount(item.toLong())
+                is Number -> {
+                    val integer = item.toLong()
+                    if (integer == 0L) 1 else 1 + TupleUtil.minimalByteCount(integer)
+                }
                 is Versionstamp -> 1 + Versionstamp.LENGTH
                 is Uuid -> 1 + 2 * Long.SIZE_BYTES
                 is List<*> -> 2 + getPackedSize(item, true)

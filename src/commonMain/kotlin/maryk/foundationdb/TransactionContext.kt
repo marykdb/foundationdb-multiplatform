@@ -5,8 +5,9 @@ import kotlin.coroutines.EmptyCoroutineContext
 /**
  * Shared behaviour of FoundationDB contexts that can execute transactional work.
  *
- * Mirrors the JVM binding's `TransactionContext` contracts while returning coroutine-friendly [FdbFuture]
- * handles for asynchronous paths.
+ * [run] and [runAsync] commit their work on success, including when called on an explicit
+ * [Transaction]. The caller still owns closing an explicit transaction. Database and tenant
+ * contexts create and close their own transactions.
  */
 interface TransactionContext : ReadTransactionContext {
     /**

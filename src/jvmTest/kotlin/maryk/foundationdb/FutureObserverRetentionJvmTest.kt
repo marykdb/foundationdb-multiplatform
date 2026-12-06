@@ -3,20 +3,46 @@ package maryk.foundationdb
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withTimeout
 import maryk.foundationdb.jvm.toFoundationDbFuture
+import maryk.foundationdb.jvm.toCompletableFuture
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class FutureObserverRetentionJvmTest {
+    @Test fun javaBridgeStopsObservingEvenWhenSourceCancellationThrows() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val stopped = CompletableDeferred<Unit>()
+        val future = object : FdbFuture<Unit> {
+            override suspend fun awaitObserved() {
+                try {
+                    started.complete(Unit)
+                    awaitCancellation()
+                } finally { stopped.complete(Unit) }
+            }
+            override suspend fun await() = awaitObserved()
+            override fun cancel(): Unit = error("source cancellation failed")
+            override val isDone: Boolean get() = false
+            override val isCancelled: Boolean get() = false
+        }
+        val bridge = future.toCompletableFuture()
+        withTimeout(5_000) {
+            started.await()
+            assertTrue(bridge.cancel(true))
+            stopped.await()
+        }
+    }
+
     @Test fun cancelledObserversDoNotAccumulateAcrossRepeatedAdapters() = runBlocking {
         supervisorScope {
             val source = CompletableFuture<Int>()

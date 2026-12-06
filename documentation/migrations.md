@@ -2,11 +2,11 @@
 
 For the canonical Native error-and-runner workflow, see the [short upgrade guide](native-layout-upgrade.md).
 
-This unreleased API update changes two Native defaults to match the official Java client:
+FoundationDB Multiplatform 7.3.81.1 changes two Native defaults to match the official Java client:
 `Subspace(tuple, rawPrefix)` uses `rawPrefix + tuple.pack()`, and directory partitions
 place nested metadata under `partitionPrefix + 0xFE`. Ordinary directory metadata,
 Long tuple encodings, and raw-prefix-only Subspace constructors are unchanged.
-These are breaking changes and must be announced in the release notes.
+Review these changes before opening data written by earlier Native releases.
 
 ## Open existing data explicitly
 
@@ -71,13 +71,17 @@ API. Copying uses bounded key/byte batches and rejects conflicting destination v
 Verification compares children, layers, keys and values. The source remains intact for
 rollback; source deletion is deliberately separate. Verify that application values do not
 embed old physical keys, or migrate those application-specific references separately.
+Batch byte budgets include both physical keys and the value. A batch that reaches its
+budget can checkpoint the rows it already copied. If the first row exceeds the budget,
+retry with a larger byte limit. FoundationDB also applies its own transaction limits.
 
-Released Native APIs also allowed packing user keys directly at a partition root.
+Older bindings allowed some operations to pack user keys directly at a partition root.
 Those values have no ordinary-directory destination in the canonical layout. Preparation,
 copying and verification reject such unaccounted data with the partition path rather than
-reporting a successful incomplete migration. Keep a backup and explicitly move that data
-into an ordinary directory before preparing the migration again. Data owned by known
-child directories is allowed, including children with manually allocated prefixes.
+reporting a successful incomplete migration. Verification checks the destination partition
+root as well. Keep a backup and explicitly move unaccounted source data
+into an ordinary directory before preparing the migration again. The check allows data
+owned by any directory below the partition, including directories with manually allocated prefixes.
 
 The migration helpers are offline APIs, not an automatic online migration service. All
 writers and unrelated destination data must remain excluded throughout copying and

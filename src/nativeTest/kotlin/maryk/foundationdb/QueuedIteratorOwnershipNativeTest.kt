@@ -6,12 +6,13 @@ import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.runBlocking
 import maryk.foundationdb.async.AsyncIterator
 import maryk.foundationdb.async.AsyncUtil
-import maryk.foundationdb.async.CloseableAsyncIterator
 import maryk.foundationdb.async.asyncIterable
 import maryk.foundationdb.async.closeableAsyncIterator
+import maryk.foundationdb.async.ownedCloseableIterator
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotSame
 import kotlin.test.assertTrue
 
 class QueuedIteratorOwnershipNativeTest {
@@ -34,7 +35,7 @@ class QueuedIteratorOwnershipNativeTest {
                         override suspend fun next() = 1
                         override fun cancel() {}
                     }
-                    return@List CloseableAsyncIterator(source) { closes++ }.onHasNext()
+                    return@List ownedCloseableIterator(source) { closes++ }.onHasNext()
                 }
                 if (mode == 4) {
                     val tenantSource = object : AsyncIterator<KeyValue> {
@@ -67,4 +68,31 @@ class QueuedIteratorOwnershipNativeTest {
     }
     @Test fun queuedCancellationClosesOwnedIterators() = exercise(false)
     @Test fun scopeResetClosesOwnedIteratorsEvenIfBodiesNeverStart() = exercise(true)
+
+    @Test fun cancelledQueuedReadinessCanRequestTheSamePageAgain() = runBlocking {
+        val dispatcher = QueuedDispatcher()
+        resetNativeFutureScope(dispatcher)
+        var fetches = 0
+        val iterator = StreamingRangeIterator(
+            KeySelector.firstGreaterOrEqual(byteArrayOf(0)), KeySelector.firstGreaterOrEqual(byteArrayOf(2)), 0, false,
+        ) { _, _, _, _ ->
+            fetches++
+            completedFdbFuture(RangePage(listOf(KeyValue(byteArrayOf(1), byteArrayOf())), byteArrayOf(1), false))
+        }
+        try {
+            val first = iterator.onHasNext()
+            first.cancel()
+            dispatcher.drain()
+
+            val next = iterator.onHasNext()
+            assertNotSame(first, next)
+            dispatcher.drain()
+            assertTrue(next.await())
+            assertEquals(1, fetches)
+        } finally {
+            iterator.cancel()
+            resetNativeFutureScope()
+            dispatcher.drain()
+        }
+    }
 }

@@ -7,6 +7,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import maryk.foundationdb.async.AsyncIterator
 import maryk.foundationdb.async.CloseableAsyncIterator
+import maryk.foundationdb.async.ownedCloseableIterator
 
 import foundationdb.c.fdb_future_get_string_array
 import foundationdb.c.fdb_transaction_get_addresses_for_key
@@ -148,5 +149,5 @@ internal fun boundaryKeyIterator(
         }
         override fun cancel() = cursor.cancel()
     }
-    return CloseableAsyncIterator(delegate, closeAction)
+    return ownedCloseableIterator(delegate, closeAction)
 }

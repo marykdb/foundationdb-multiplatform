@@ -76,27 +76,24 @@ class PartitionRootMigrationNativeTest {
     }
 
     @Test
-    fun knownChildDataUnderAManualPrefixIsCopiedRatherThanRejected() = FoundationDbTestHarness().runAndReset {
+    fun knownDescendantDataUnderAManualPrefixIsCopied() = FoundationDbTestHarness().runAndReset {
         val fixture = Fixture(this, DirectoryLayout.LEGACY_NATIVE)
         fixture.create()
-        val child = fixture.source.create(database, listOf("p", "child"),
-            prefix = fixture.prefix + Tuple.from("owned-child").pack()).await()
-        database.run { transaction -> repeat(256) { transaction.set(child.pack(it), byteArrayOf(it.toByte())) } }
-        val parentEntry = fixture.entry()
-        val childEntry = database.readSuspend { fixture.migration.inspect(it, listOf("p", "child")) }
-        database.runSuspend { fixture.migration.prepare(it, listOf(parentEntry, childEntry)) }
-        assertTrue(database.runSuspend { fixture.migration.copyBatch(it, parentEntry).complete })
-        assertTrue(database.runSuspend { fixture.migration.copyBatch(it, childEntry, keyLimit = 1000).complete })
-        assertTrue(database.readSuspend { fixture.migration.verifyBatch(it, parentEntry).complete })
-        assertTrue(database.readSuspend { fixture.migration.verifyBatch(it, childEntry, keyLimit = 1000).complete })
-        database.readSuspend { fixture.migration.verifyRoots(it) }
-        val copied = fixture.target.open(database, listOf("p", "child")).await()
+        val partitionPath = listOf("p")
+        val childPath = partitionPath + "child"
+        val leafPath = childPath + "leaf"
+        val leaf = fixture.source.create(database, leafPath,
+            prefix = fixture.prefix + Tuple.from("owned-leaf").pack()).await()
+        database.run { transaction -> repeat(256) { transaction.set(leaf.pack(it), byteArrayOf(it.toByte())) } }
+        val entries = listOf(partitionPath, childPath, leafPath).map { path -> database.readSuspend { fixture.migration.inspect(it, path) } }
+        fixture.migration.copyAndVerify(database, entries, keyLimit = 1000)
+        val copied = fixture.target.open(database, leafPath).await()
         repeat(256) { index ->
             assertContentEquals(byteArrayOf(index.toByte()), database.readSuspend { it.get(copied.pack(index)).await() })
         }
         // A child prefix cannot hide an unrelated root key later in the range.
         fixture.writeRoot()
-        assertFailsWith<IllegalStateException> { database.readSuspend { fixture.migration.verifyBatch(it, parentEntry) } }
+        assertFailsWith<IllegalStateException> { database.readSuspend { fixture.migration.verifyBatch(it, entries.first()) } }
         fixture.assertSourceIntact()
     }
 }

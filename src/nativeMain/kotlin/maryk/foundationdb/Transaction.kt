@@ -32,6 +32,7 @@ import kotlinx.cinterop.alloc
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.value
+import kotlinx.coroutines.runBlocking
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 actual class Transaction internal constructor(pointer: CPointer<FDBTransaction>, private val ownerDatabase: Database) : ReadTransaction(pointer, snapshot = false), TransactionContext {
@@ -209,56 +210,14 @@ actual class Transaction internal constructor(pointer: CPointer<FDBTransaction>,
     }
 
     actual override fun <T> run(block: (Transaction) -> T): T =
-        executeBlocking(needsCommit = true) { block(this) }
+        runBlocking { executeWithRetry(needsCommit = true) { block(it) } }
 
     actual override fun <T> runAsync(block: (Transaction) -> FdbFuture<T>): FdbFuture<T> =
-        executeAsync(needsCommit = true) { block(this).await() }
+        fdbFutureFromSuspend { executeWithRetry(needsCommit = true) { block(it).await() } }
 
     actual override fun <T> read(block: (ReadTransaction) -> T): T =
-        executeBlocking(needsCommit = false) { block(this) }
+        super.read(block)
 
     actual override fun <T> readAsync(block: (ReadTransaction) -> FdbFuture<T>): FdbFuture<T> =
-        executeAsync(needsCommit = false) { block(this).await() }
-
-    private fun <T> executeBlocking(needsCommit: Boolean, block: () -> T): T {
-        while (true) {
-            try {
-                val result = block()
-                if (needsCommit) {
-                    commit().awaitBlocking()
-                }
-                return result
-            } catch (error: Throwable) {
-                if (!handleOnErrorBlocking(error)) throw error
-            }
-        }
-    }
-
-    private fun <T> executeAsync(needsCommit: Boolean, block: suspend () -> T): FdbFuture<T> =
-        fdbFutureFromSuspend {
-            while (true) {
-                try {
-                    val result = block()
-                    if (needsCommit) {
-                        commit().await()
-                    }
-                    return@fdbFutureFromSuspend result
-                } catch (error: Throwable) {
-                    if (!handleOnErrorSuspending(error)) throw error
-                }
-            }
-            error("unreachable")
-        }
-
-    private fun handleOnErrorBlocking(error: Throwable): Boolean {
-        if (error !is FDBException) return false
-        onError(error).awaitBlocking()
-        return true
-    }
-
-    private suspend fun handleOnErrorSuspending(error: Throwable): Boolean {
-        if (error !is FDBException) return false
-        onError(error).await()
-        return true
-    }
+        super.readAsync(block)
 }

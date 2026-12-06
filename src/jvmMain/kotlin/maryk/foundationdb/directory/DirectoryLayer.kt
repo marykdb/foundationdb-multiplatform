@@ -6,7 +6,6 @@ import maryk.foundationdb.subspace.Subspace
 import maryk.foundationdb.FdbFuture
 import maryk.foundationdb.ReadTransaction
 import maryk.foundationdb.Transaction
-import maryk.foundationdb.mapToFdbFuture
 
 actual class DirectoryLayer internal constructor(
     internal val delegate: JavaDirectoryLayer
@@ -17,9 +16,7 @@ actual class DirectoryLayer internal constructor(
     actual constructor(nodeSubspace: Subspace, contentSubspace: Subspace, allowManualPrefixes: Boolean) : this(JavaDirectoryLayer(nodeSubspace.delegate, contentSubspace.delegate, allowManualPrefixes))
 
     actual fun createOrOpen(transaction: Transaction, path: List<String>): FdbFuture<DirectorySubspace> =
-        delegate.createOrOpen(transaction.delegate, path)
-            .mapDirectoryExceptions()
-            .mapToFdbFuture(::DirectorySubspace)
+        createOrOpen(context = transaction, subpath = path)
 
     actual fun create(
         transaction: Transaction,
@@ -27,21 +24,15 @@ actual class DirectoryLayer internal constructor(
         layer: ByteArray,
         prefix: ByteArray?
     ): FdbFuture<DirectorySubspace> =
-        delegate.create(transaction.delegate, path, layer, prefix)
-            .mapDirectoryExceptions()
-            .mapToFdbFuture(::DirectorySubspace)
+        create(context = transaction, subpath = path, layer = layer, prefix = prefix)
 
     actual fun open(transaction: Transaction, path: List<String>): FdbFuture<DirectorySubspace> =
-        delegate.open(transaction.delegate, path)
-            .mapDirectoryExceptions()
-            .mapToFdbFuture(::DirectorySubspace)
+        open(context = transaction, subpath = path)
 
     actual fun open(readTransaction: ReadTransaction, path: List<String>): FdbFuture<DirectorySubspace> =
-        delegate.open(readTransaction.delegate, path)
-            .mapDirectoryExceptions()
-            .mapToFdbFuture(::DirectorySubspace)
+        open(context = readTransaction, subpath = path)
 
-    actual override val path: List<String> get() = emptyList()
+    actual override val path: List<String> get() = delegate.path
     actual override val layer: ByteArray get() = byteArrayOf()
     actual override fun getDirectoryLayer(): DirectoryLayer = this
     actual fun asDirectory(): Directory = Directory(delegate)

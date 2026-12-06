@@ -39,7 +39,7 @@ actual class Database internal constructor(
         delegate.close()
     }
 
-    actual fun openTenant(tenantName: ByteArray): Tenant = Tenant(delegate.openTenant(tenantName))
+    actual fun openTenant(tenantName: ByteArray): Tenant = Tenant(delegate.openTenant(tenantName.copyOf()))
     actual fun getClientStatus(): FdbFuture<ByteArray> = delegate.clientStatus.toFdbFuture()
     actual fun getMainThreadBusyness(): Double = delegate.mainThreadBusyness
 
@@ -61,14 +61,14 @@ actual class Database internal constructor(
     actual fun waitPurgeGranulesComplete(purgeKey: ByteArray): FdbFuture<Unit> = delegate.waitPurgeGranulesComplete(purgeKey).mapToFdbFuture { }
 
     actual override fun <T> run(block: (Transaction) -> T): T =
-        delegate.run { txn -> block(Transaction(txn)) }
+        runBlockingWithRetry(createTransaction(), block)
 
     actual override fun <T> runAsync(block: (Transaction) -> FdbFuture<T>): FdbFuture<T> =
-        runAsyncWithRetry(createTransaction(), delegate.executor, block)
+        runAsyncWithRetry(delegate.executor, createTransaction(), block)
 
     actual override fun <T> read(block: (ReadTransaction) -> T): T =
-        delegate.read { rt -> block(ReadTransaction(rt)) }
+        runBlockingWithRetry(createTransaction()) { txn -> block(ReadTransaction(txn.delegate)) }
 
     actual override fun <T> readAsync(block: (ReadTransaction) -> FdbFuture<T>): FdbFuture<T> =
-        runAsyncWithRetry(createTransaction(), delegate.executor) { txn -> block(ReadTransaction(txn.delegate)) }
+        runAsyncWithRetry(delegate.executor, createTransaction()) { txn -> block(ReadTransaction(txn.delegate)) }
 }

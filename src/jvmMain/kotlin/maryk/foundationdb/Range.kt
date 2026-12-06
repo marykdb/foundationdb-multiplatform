@@ -14,6 +14,6 @@ actual class Range internal constructor(internal val delegate: com.apple.foundat
 
     actual companion object {
         actual fun startsWith(prefix: ByteArray): Range =
-            Range(com.apple.foundationdb.Range.startsWith(prefix))
+            Range(com.apple.foundationdb.Range.startsWith(prefix.copyOf()))
     }
 }

@@ -1,6 +1,23 @@
 package maryk.foundationdb
 
-internal fun byteArrayInterludeJoin(interlude: ByteArray?, parts: Array<out ByteArray>): ByteArray = ByteArrayUtil.join(interlude, parts.toList())
+internal fun byteArrayInterludeJoin(interlude: ByteArray?, parts: Array<out ByteArray>): ByteArray {
+    if (parts.isEmpty()) return byteArrayOf()
+    val interludeSize = interlude?.size ?: 0
+    val total = (parts.size - 1).toLong() * interludeSize + parts.sumOf { it.size.toLong() }
+    require(total <= Int.MAX_VALUE) { "Joined byte array is too large" }
+
+    val result = ByteArray(total.toInt())
+    var offset = 0
+    for ((index, part) in parts.withIndex()) {
+        part.copyInto(result, offset)
+        offset += part.size
+        if (interlude != null && index < parts.lastIndex) {
+            interlude.copyInto(result, offset)
+            offset += interludeSize
+        }
+    }
+    return result
+}
 internal fun byteArraySplit(src: ByteArray, delimiter: ByteArray): List<ByteArray> = byteArraySplit(src, 0, src.size, delimiter)
 internal fun byteArraySplit(src: ByteArray, offset: Int, length: Int, delimiter: ByteArray): List<ByteArray> {
         require(offset >= 0 && length >= 0 && offset <= src.size - length)

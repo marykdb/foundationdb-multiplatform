@@ -68,8 +68,6 @@ internal data class MappedRangePage(
     override val hasMore: Boolean
 ) : RangePageData<MappedKeyValue>
 
-private fun KeySelector.copySelector(): KeySelector = KeySelector(key.copyOf(), orEqual, offset)
-
 /** One consumer, with thread-safe cancellation and coalesced pending page requests. */
 internal class StreamingRangeIterator<T : Any>(
     initialBegin: KeySelector,
@@ -78,6 +76,8 @@ internal class StreamingRangeIterator<T : Any>(
     private val reverse: Boolean,
     private val fetchPage: (KeySelector, KeySelector, Int, Int) -> FdbFuture<RangePageData<T>>
 ) : AsyncIterator<T> {
+    private class PageRequest(val begin: KeySelector, val end: KeySelector, val limit: Int, val iteration: Int)
+
     private val stateLock = AtomicInt(0)
     private val buffer = ArrayDeque<T>()
     private var remaining = if (limit > 0) limit else Int.MAX_VALUE
@@ -87,13 +87,12 @@ internal class StreamingRangeIterator<T : Any>(
     private var exhausted = false
     private var cancelled = false
     private var inFlight: FdbFuture<Boolean>? = null
+    private var activeRequest: PageRequest? = null
 
-    private suspend fun requestMore(): Boolean {
-        if (withStateLock { cancelled || exhausted || (limit > 0 && remaining <= 0) }) return false
-        // Only the coalesced in-flight operation changes selectors and remaining limits.
-        val page = fetchPage(begin, end, if (limit == 0) 0 else remaining, iteration).await()
+    private suspend fun requestMore(request: PageRequest): Boolean {
+        val page = fetchPage(request.begin, request.end, request.limit, request.iteration).await()
         return withStateLock {
-            if (cancelled) return@withStateLock false
+            if (activeRequest !== request) return@withStateLock false
             iteration++
             val count = if (limit == 0) page.values.size else minOf(page.values.size, remaining)
             for (index in 0 until count) buffer.addLast(page.values[index])
@@ -126,10 +125,13 @@ internal class StreamingRangeIterator<T : Any>(
             cancelled -> AsyncUtil.READY_FALSE
             buffer.isNotEmpty() -> AsyncUtil.READY_TRUE
             exhausted -> AsyncUtil.READY_FALSE
-            else -> inFlight ?: fdbFutureFromSuspend {
-                try { requestMore() }
-                finally { withStateLock { inFlight = null } }
-            }.also { inFlight = it }
+            else -> inFlight?.takeUnless { it.isDone } ?: run {
+                // A cancelled factory can complete before its body starts. Do not
+                // rely on that body to release readiness or let late pages move the cursor.
+                val request = PageRequest(begin, end, if (limit == 0) 0 else remaining, iteration)
+                activeRequest = request
+                fdbFutureFromSuspend { requestMore(request) }.also { inFlight = it }
+            }
         }
     }
 
@@ -138,6 +140,7 @@ internal class StreamingRangeIterator<T : Any>(
             cancelled = true
             exhausted = true
             buffer.clear()
+            activeRequest = null
             inFlight.also { inFlight = null }
         }
         // Cancellation can resume code which re-enters this iterator; never hold its lock.
@@ -359,7 +362,7 @@ actual open class ReadTransaction internal constructor(
 
     actual fun isSnapshot(): Boolean = snapshot
     actual fun getKey(selector: KeySelector): FdbFuture<ByteArray> {
-        val future = handle.usePointerForFuture { transaction -> selector.key.withPointer { key, size ->
+        val future = handle.usePointerForFuture { transaction -> selector.anchor.withPointer { key, size ->
             fdb_transaction_get_key(transaction, key, size, selector.orEqual.toFdbBool(), selector.offset, snapshot.toFdbBool())
         } } ?: error("Missing get-key future")
         return NativeFuture(future, onCleanup = handle::releaseFutureUse) { native ->
@@ -549,8 +552,8 @@ private fun ReadTransaction.rangeAsyncIterable(
     checkedRangeLimit(limit)
     val iteratorFactory: () -> AsyncIterator<KeyValue> = {
         StreamingRangeIterator(
-            begin.copySelector(),
-            end.copySelector(),
+            begin,
+            end,
             limit,
             reverse
         ) { currentBegin, currentEnd, pageLimit, iteration ->
@@ -558,9 +561,7 @@ private fun ReadTransaction.rangeAsyncIterable(
         }
     }
     val listFutureFactory = {
-        val capturedBegin = begin.copySelector()
-        val capturedEnd = end.copySelector()
-        fdbFutureFromSuspend { collectRangeResult(capturedBegin, capturedEnd, limit, reverse, listStreamingMode(streamingMode, limit), exactSummary = false).values }
+        fdbFutureFromSuspend { collectRangeResult(begin, end, limit, reverse, listStreamingMode(streamingMode, limit), exactSummary = false).values }
     }
     return AsyncIterable(iteratorFactory = iteratorFactory, listFutureFactory = listFutureFactory)
 }
@@ -576,18 +577,14 @@ private fun ReadTransaction.mappedRangeAsyncIterable(
     checkedRangeLimit(limit)
     val mapperCopy = mapper.copyOf()
     val iteratorFactory: () -> AsyncIterator<MappedKeyValue> = {
-        val capturedMapper = mapperCopy.copyOf()
         StreamingRangeIterator(
-            begin.copySelector(), end.copySelector(), limit, reverse
+            begin, end, limit, reverse
         ) { currentBegin, currentEnd, pageLimit, iteration ->
-            fetchMappedRange(currentBegin, currentEnd, capturedMapper, pageLimit, reverse, streamingMode, iteration)
+            fetchMappedRange(currentBegin, currentEnd, mapperCopy, pageLimit, reverse, streamingMode, iteration)
         }
     }
     val listFutureFactory = {
-        val capturedBegin = begin.copySelector()
-        val capturedEnd = end.copySelector()
-        val capturedMapper = mapperCopy.copyOf()
-        fdbFutureFromSuspend { collectMappedRangeResult(capturedBegin, capturedEnd, capturedMapper, limit, reverse, listStreamingMode(streamingMode, limit), exactSummary = false).values }
+        fdbFutureFromSuspend { collectMappedRangeResult(begin, end, mapperCopy, limit, reverse, listStreamingMode(streamingMode, limit), exactSummary = false).values }
     }
     return AsyncIterable(iteratorFactory = iteratorFactory, listFutureFactory = listFutureFactory)
 }
@@ -598,15 +595,9 @@ internal actual fun ReadTransaction.collectRangeInternal(
     limit: Int,
     reverse: Boolean,
     streamingMode: StreamingMode
-): FdbFuture<RangeResult> = fdbFutureFromSuspend {
-    collectRangeResult(
-        KeySelector.firstGreaterOrEqual(begin),
-        KeySelector.firstGreaterOrEqual(end),
-        limit,
-        reverse,
-        streamingMode
-    )
-}
+): FdbFuture<RangeResult> = collectRangeInternal(
+    KeySelector.firstGreaterOrEqual(begin), KeySelector.firstGreaterOrEqual(end), limit, reverse, streamingMode,
+)
 
 internal actual fun ReadTransaction.collectRangeInternal(
     begin: KeySelector,
@@ -664,7 +655,7 @@ private suspend fun ReadTransaction.collectRangeResult(
 
     return RangeResult(
         values = items,
-        summary = RangeResultSummary(lastKey, items.size, lastPageHasMore)
+        summary = RangeResultSummary(lastKey?.copyOf(), items.size, lastPageHasMore)
     )
 }
 
@@ -675,16 +666,9 @@ internal actual fun ReadTransaction.collectMappedRangeInternal(
     limit: Int,
     reverse: Boolean,
     streamingMode: StreamingMode
-): FdbFuture<MappedRangeResult> = fdbFutureFromSuspend {
-    collectMappedRangeResult(
-        KeySelector.firstGreaterOrEqual(begin),
-        KeySelector.firstGreaterOrEqual(end),
-        mapper,
-        limit,
-        reverse,
-        streamingMode
-    )
-}
+): FdbFuture<MappedRangeResult> = collectMappedRangeInternal(
+    KeySelector.firstGreaterOrEqual(begin), KeySelector.firstGreaterOrEqual(end), mapper, limit, reverse, streamingMode,
+)
 
 internal actual fun ReadTransaction.collectMappedRangeInternal(
     begin: KeySelector,
@@ -693,8 +677,9 @@ internal actual fun ReadTransaction.collectMappedRangeInternal(
     limit: Int,
     reverse: Boolean,
     streamingMode: StreamingMode
-): FdbFuture<MappedRangeResult> = fdbFutureFromSuspend {
-    collectMappedRangeResult(begin, end, mapper, limit, reverse, streamingMode)
+): FdbFuture<MappedRangeResult> {
+    val mapping = mapper.copyOf()
+    return fdbFutureFromSuspend { collectMappedRangeResult(begin, end, mapping, limit, reverse, streamingMode) }
 }
 
 private suspend fun ReadTransaction.collectMappedRangeResult(
@@ -744,7 +729,7 @@ private suspend fun ReadTransaction.collectMappedRangeResult(
 
     return MappedRangeResult(
         values = items,
-        summary = RangeResultSummary(lastKey, items.size, lastPageHasMore)
+        summary = RangeResultSummary(lastKey?.copyOf(), items.size, lastPageHasMore)
     )
 }
 
@@ -771,8 +756,8 @@ internal fun ReadTransaction.fetchRange(
     iteration: Int
 ): FdbFuture<RangePage> {
     val future = handle.usePointerForFuture { pointer ->
-        begin.key.withPointer { beginPtr, beginLen ->
-            end.key.withPointer { endPtr, endLen ->
+        begin.anchor.withPointer { beginPtr, beginLen ->
+            end.anchor.withPointer { endPtr, endLen ->
                 fdb_transaction_get_range(
                     pointer,
                     beginPtr,
@@ -827,8 +812,8 @@ private fun ReadTransaction.fetchMappedRange(
     iteration: Int
 ): FdbFuture<MappedRangePage> {
     val future = handle.usePointerForFuture { pointer ->
-        begin.key.withPointer { beginPtr, beginLen ->
-            end.key.withPointer { endPtr, endLen ->
+        begin.anchor.withPointer { beginPtr, beginLen ->
+            end.anchor.withPointer { endPtr, endLen ->
                 mapper.withPointer { mapperPtr, mapperLen ->
                     fdb_transaction_get_mapped_range(
                         pointer,
@@ -912,6 +897,3 @@ private fun CPointer<UByteVar>?.readFdbBytes(length: Int, fieldName: String): By
         .readBytes(length)
 
 }
-
-private fun listStreamingMode(mode: StreamingMode, limit: Int): StreamingMode =
-    if (mode != StreamingMode.ITERATOR) mode else if (limit == 0) StreamingMode.WANT_ALL else StreamingMode.EXACT

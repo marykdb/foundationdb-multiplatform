@@ -4,7 +4,12 @@ data class RangeResultSummary(
     val lastKey: ByteArray?,
     val keyCount: Int,
     val hasMore: Boolean
-)
+) {
+    override fun equals(other: Any?): Boolean = this === other ||
+        (other is RangeResultSummary && lastKey.contentEquals(other.lastKey) && keyCount == other.keyCount && hasMore == other.hasMore)
+
+    override fun hashCode(): Int = 31 * (31 * lastKey.contentHashCode() + keyCount) + hasMore.hashCode()
+}
 
 data class RangeResult(
     val values: List<KeyValue>,
@@ -61,4 +66,10 @@ internal expect fun ReadTransaction.collectRangeInternal(
 internal fun checkedRangeLimit(limit: Int): Int {
     require(limit >= 0) { "Range limit must be nonnegative" }
     return limit
+}
+
+internal fun listStreamingMode(mode: StreamingMode, limit: Int): StreamingMode = when {
+    mode != StreamingMode.ITERATOR -> mode
+    limit == 0 -> StreamingMode.WANT_ALL
+    else -> StreamingMode.EXACT
 }

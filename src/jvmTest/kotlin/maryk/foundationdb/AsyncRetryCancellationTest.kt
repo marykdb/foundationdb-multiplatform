@@ -8,6 +8,7 @@ import com.apple.foundationdb.Transaction as JavaTransaction
 import java.lang.reflect.Proxy
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -42,7 +43,7 @@ class AsyncRetryCancellationTest {
         } as JavaTransaction
     }
 
-    private fun context(tenant: Boolean, transaction: JavaTransaction): TransactionContext {
+    private fun context(tenant: Boolean, transaction: JavaTransaction, executor: Executor = this.executor): TransactionContext {
         val type = if (tenant) JavaTenant::class.java else JavaDatabase::class.java
         val delegate = Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { _, method, _ ->
             when (method.name) {
@@ -129,6 +130,42 @@ class AsyncRetryCancellationTest {
         val result = start(context(false, handle.delegate), false) { CompletableFuture.failedFuture<String>(failure).toFdbFuture() }
         val thrown = assertFailsWith<IllegalStateException> { result.await() }
         assertEquals(failure.message, thrown.message)
+        assertEquals(1, handle.closed.get())
+    }
+
+    @Test
+    fun synchronousBodyErrorClosesTheHandleOnEveryAttempt() = runBlocking {
+        for (retryFirst in listOf(false, true)) {
+            val original = Handle()
+            val replacement = Handle()
+            var attempts = 0
+            val failure = AssertionError("body error")
+            val result = context(false, original.delegate).runAsync<Unit> {
+                if (++attempts == 1 && retryFirst) CompletableFuture.failedFuture<Unit>(FDBException("conflict", 1020)).toFdbFuture()
+                else throw failure
+            }
+            if (retryFirst) original.retry.complete(replacement.delegate)
+            assertTrue(result.isDone)
+            assertEquals(failure, assertFailsWith<AssertionError> { result.await() })
+            assertEquals(1, if (retryFirst) replacement.closed.get() else original.closed.get())
+        }
+    }
+
+    @Test
+    fun rejectedLoopContinuationFailsAndClosesTheHandle() = runBlocking {
+        val handle = Handle()
+        var submissions = 0
+        val failure = RejectedExecutionException("executor shut down")
+        val executor = Executor { command ->
+            if (++submissions == 3) throw failure
+            command.run()
+        }
+        val body = CompletableFuture<String>()
+        val result = context(false, handle.delegate, executor).runAsync { body.toFdbFuture() }
+        body.complete("ok")
+        handle.commit.complete(null)
+        assertTrue(result.isDone)
+        assertEquals(failure, assertFailsWith<RejectedExecutionException> { result.await() })
         assertEquals(1, handle.closed.get())
     }
 

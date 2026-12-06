@@ -1,5 +1,7 @@
 package maryk.foundationdb
 
+import kotlinx.coroutines.CancellationException
+
 /**
  * Minimal coroutine-friendly abstraction that models the asynchronous results returned by the
  * FoundationDB client.
@@ -47,7 +49,7 @@ private class FailedFdbFuture<T>(private val cause: Throwable) : FdbFuture<T> {
     override suspend fun await(): T = throw cause
     override fun cancel() = Unit
     override val isDone: Boolean get() = true
-    override val isCancelled: Boolean get() = false
+    override val isCancelled: Boolean get() = cause is CancellationException
 }
 
 /**

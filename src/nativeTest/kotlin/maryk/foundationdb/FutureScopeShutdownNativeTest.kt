@@ -10,10 +10,20 @@ import platform.posix.sched_yield
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalAtomicApi::class)
 class FutureScopeShutdownNativeTest {
+    @Test fun immediateFutureBodyCanStartAnotherFuture() = runBlocking {
+        resetNativeFutureScope(Dispatchers.Unconfined)
+        try {
+            assertEquals(1, fdbFuture { fdbFuture { 1 }.await() }.await())
+        } finally {
+            resetNativeFutureScope()
+        }
+    }
+
     @Test fun queuedFactoryFuturesCompleteWhenTheirScopeIsReset() = runBlocking {
         val hold = AtomicBoolean(true)
         val blockers = List(256) { launch(Dispatchers.Default) { while (hold.load()) sched_yield() } }

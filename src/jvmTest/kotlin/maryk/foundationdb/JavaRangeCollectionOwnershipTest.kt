@@ -46,14 +46,14 @@ class JavaRangeCollectionOwnershipTest {
         override fun asList(): CompletableFuture<List<JavaKeyValue>> = error("Use cursor iteration")
     }
 
-    private fun transaction(rows: Rows, onLimit: (Int) -> Unit = {}): ReadTransaction {
+    private fun transaction(rows: Rows, primaryProbe: Rows? = null, onLimit: (Int) -> Unit = {}): ReadTransaction {
         val delegate = Proxy.newProxyInstance(JavaReadTransaction::class.java.classLoader,
             arrayOf(JavaReadTransaction::class.java)) { _, method, args ->
             check(method.name == "getRange" || method.name == "getMappedRange")
             val limit = args.filterIsInstance<Int>().single()
             require(limit >= 0)
-            onLimit(limit)
-            rows
+            if (rows.mapped && method.name == "getRange") checkNotNull(primaryProbe)
+            else rows.also { onLimit(limit) }
         } as JavaReadTransaction
         return ReadTransaction(delegate)
     }
@@ -88,6 +88,24 @@ class JavaRangeCollectionOwnershipTest {
         }
     }
 
+    @Test fun cancellingIterableAsListCancelsItsCursor() = runBlocking {
+        withTimeout(10_000) {
+            for (mapped in listOf(false, true)) {
+                val rows = Rows(1, mapped, wait = true)
+                val read = transaction(rows)
+                val iterable = if (mapped) read.getMappedRange(byteArrayOf(1), byteArrayOf(2), byteArrayOf(3), 1)
+                    else read.getRange(byteArrayOf(1), byteArrayOf(2), 1)
+
+                val result = iterable.asList()
+                rows.entered.await()
+                result.cancel()
+                rows.cancelled.await()
+                assertTrue(rows.pending.isCancelled)
+                assertEquals(1, rows.cancels.get())
+            }
+        }
+    }
+
     @Test fun finiteAndMaximumLimitsKeepSummaryAndNeverOverflow() = runBlocking {
         var requested = 0
         val plain = transaction(Rows(3, false)) { requested = it }.collectRange(byteArrayOf(1), byteArrayOf(2), limit = Int.MAX_VALUE).await()
@@ -103,11 +121,15 @@ class JavaRangeCollectionOwnershipTest {
         assertEquals(2, limited.summary.keyCount)
         assertTrue(limited.hasMore)
         assertEquals(2, limitedRows.reads.get())
-        val mappedRows = Rows(3, true)
-        val limitedMapped = transaction(mappedRows).collectMappedRange(byteArrayOf(1), byteArrayOf(2), byteArrayOf(3), limit = 2).await()
+        val mappedRows = Rows(2, true)
+        val primaryProbe = Rows(1, false)
+        val limitedMapped = transaction(mappedRows, primaryProbe) { requested = it }
+            .collectMappedRange(byteArrayOf(1), byteArrayOf(2), byteArrayOf(3), limit = 2).await()
+        assertEquals(2, requested)
         assertEquals(2, limitedMapped.values.size)
         assertTrue(limitedMapped.hasMore)
         assertEquals(2, mappedRows.reads.get())
+        assertEquals(1, primaryProbe.reads.get())
     }
 
     @Test fun tenantAdministrationCancellationClosesTheOwnedTransaction() {

@@ -1,5 +1,6 @@
 package maryk.foundationdb
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation
@@ -80,5 +81,14 @@ class FdbFutureFactoriesTest {
 
         future.cancel()
         assertFalse(future.isCancelled, "cancel() should not flip cancelled flag on failed future")
+    }
+
+    @Test
+    fun cancellationFailureIsReportedAsCancellation() = runBlocking {
+        val cause = CancellationException("cancelled")
+        val future = failedFdbFuture<Unit>(cause)
+        assertTrue(future.isDone)
+        assertTrue(future.isCancelled)
+        assertEquals(cause, assertFailsWith<CancellationException> { future.awaitObserved() })
     }
 }

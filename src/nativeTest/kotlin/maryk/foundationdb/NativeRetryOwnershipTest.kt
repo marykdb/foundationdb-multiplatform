@@ -1,15 +1,37 @@
 package maryk.foundationdb
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 
 class NativeRetryOwnershipTest {
+    @Test
+    fun cancelledBodyReturningNormallyDoesNotEnterCommit() = FoundationDbTestHarness().runAndReset {
+        coroutineScope {
+            val failure = CompletableDeferred<Throwable?>()
+            launch {
+                val outcome = runCatching {
+                    executeWithRetry(database::createTransaction, needsCommit = true) { transaction ->
+                        currentCoroutineContext().cancel()
+                        // Any attempted commit would fail its synchronous closed-handle guard.
+                        transaction.close()
+                    }
+                }
+                failure.complete(outcome.exceptionOrNull())
+            }
+            assertIs<CancellationException>(failure.await())
+        }
+    }
+
     @Test
     fun cancellationAfterRetryClosesTheSingleOwnedTransaction() = FoundationDbTestHarness().runAndReset {
         coroutineScope {

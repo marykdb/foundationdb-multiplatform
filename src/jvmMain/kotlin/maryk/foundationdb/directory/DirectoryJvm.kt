@@ -34,52 +34,80 @@ internal class DirectoryAdapter(
         get() = delegate.path
 
     override val layer: ByteArray
-        get() = delegate.layer
+        get() = delegate.layer.copyOf()
 
-    override fun createOrOpen(context: TransactionContext, subpath: List<String>, layer: ByteArray): FdbFuture<DirectorySubspace> =
-        directoryWrite(context) { delegate.createOrOpen(it, subpath, layer) }
+    override fun createOrOpen(context: TransactionContext, subpath: List<String>, layer: ByteArray): FdbFuture<DirectorySubspace> {
+        val path = subpath.toList()
+        val expectedLayer = layer.copyOf()
+        return directoryWrite(context) { delegate.createOrOpen(it, path, expectedLayer) }
             .mapDirectoryExceptions()
             .mapToFdbFuture(::DirectorySubspace)
+    }
 
-    override fun open(context: ReadTransactionContext, subpath: List<String>, layer: ByteArray): FdbFuture<DirectorySubspace> =
-        directoryRead(context) { delegate.open(it, subpath, layer) }
+    override fun open(context: ReadTransactionContext, subpath: List<String>, layer: ByteArray): FdbFuture<DirectorySubspace> {
+        val path = subpath.toList()
+        val expectedLayer = layer.copyOf()
+        return directoryRead(context) { delegate.open(it, path, expectedLayer) }
             .mapDirectoryExceptions()
             .mapToFdbFuture(::DirectorySubspace)
+    }
 
-    override fun create(context: TransactionContext, subpath: List<String>, layer: ByteArray, prefix: ByteArray?): FdbFuture<DirectorySubspace> =
-        directoryWrite(context) { delegate.create(it, subpath, layer, prefix) }
+    override fun create(
+        context: TransactionContext,
+        subpath: List<String>,
+        layer: ByteArray,
+        prefix: ByteArray?
+    ): FdbFuture<DirectorySubspace> {
+        val path = subpath.toList()
+        val expectedLayer = layer.copyOf()
+        val requestedPrefix = prefix?.copyOf()
+        return directoryWrite(context) { delegate.create(it, path, expectedLayer, requestedPrefix) }
             .mapDirectoryExceptions()
             .mapToFdbFuture(::DirectorySubspace)
+    }
 
-    override fun moveTo(context: TransactionContext, newPath: List<String>): FdbFuture<DirectorySubspace> =
-        directoryWrite(context) { delegate.moveTo(it, newPath) }
+    override fun moveTo(context: TransactionContext, newPath: List<String>): FdbFuture<DirectorySubspace> {
+        val destination = newPath.toList()
+        return directoryWrite(context) { delegate.moveTo(it, destination) }
             .mapDirectoryExceptions()
             .mapToFdbFuture(::DirectorySubspace)
+    }
 
-    override fun move(context: TransactionContext, oldSubpath: List<String>, newSubpath: List<String>): FdbFuture<DirectorySubspace> =
-        directoryWrite(context) { delegate.move(it, oldSubpath, newSubpath) }
+    override fun move(context: TransactionContext, oldSubpath: List<String>, newSubpath: List<String>): FdbFuture<DirectorySubspace> {
+        val source = oldSubpath.toList()
+        val destination = newSubpath.toList()
+        return directoryWrite(context) { delegate.move(it, source, destination) }
             .mapDirectoryExceptions()
             .mapToFdbFuture(::DirectorySubspace)
+    }
 
-    override fun remove(context: TransactionContext, subpath: List<String>): FdbFuture<Unit> =
-        directoryWrite(context) { delegate.remove(it, subpath) }
+    override fun remove(context: TransactionContext, subpath: List<String>): FdbFuture<Unit> {
+        val path = subpath.toList()
+        return directoryWrite(context) { delegate.remove(it, path) }
             .mapDirectoryExceptions()
             .mapToFdbFuture { Unit }
+    }
 
-    override fun removeIfExists(context: TransactionContext, subpath: List<String>): FdbFuture<Boolean> =
-        directoryWrite(context) { delegate.removeIfExists(it, subpath) }
+    override fun removeIfExists(context: TransactionContext, subpath: List<String>): FdbFuture<Boolean> {
+        val path = subpath.toList()
+        return directoryWrite(context) { delegate.removeIfExists(it, path) }
             .mapDirectoryExceptions()
             .toFdbFuture()
+    }
 
-    override fun list(context: ReadTransactionContext, subpath: List<String>): FdbFuture<List<String>> =
-        directoryRead(context) { delegate.list(it, subpath) }
+    override fun list(context: ReadTransactionContext, subpath: List<String>): FdbFuture<List<String>> {
+        val path = subpath.toList()
+        return directoryRead(context) { delegate.list(it, path) }
             .mapDirectoryExceptions()
             .toFdbFuture()
+    }
 
-    override fun exists(context: ReadTransactionContext, subpath: List<String>): FdbFuture<Boolean> =
-        directoryRead(context) { delegate.exists(it, subpath) }
+    override fun exists(context: ReadTransactionContext, subpath: List<String>): FdbFuture<Boolean> {
+        val path = subpath.toList()
+        return directoryRead(context) { delegate.exists(it, path) }
             .mapDirectoryExceptions()
             .toFdbFuture()
+    }
 }
 
 private fun <T> directoryWrite(context: TransactionContext, operation: (JavaTransactionContext) -> CompletableFuture<T>): CompletableFuture<T> = try { when (context) {

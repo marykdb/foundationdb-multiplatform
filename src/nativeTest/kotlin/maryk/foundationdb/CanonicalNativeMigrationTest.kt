@@ -4,11 +4,14 @@ import maryk.foundationdb.directory.DirectoryLayer
 import maryk.foundationdb.directory.DirectoryLayout
 import maryk.foundationdb.directory.DirectoryTreeMigration
 import maryk.foundationdb.directory.DirectoryMigrationRequiredException
+import maryk.foundationdb.directory.DirectoryVersionException
+import maryk.foundationdb.directory.NoSuchDirectoryException
 import maryk.foundationdb.subspace.Subspace
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 
 class CanonicalNativeMigrationTest {
     private class Fixture(val harness: FoundationDbTestHarness, val layout: DirectoryLayout) {
@@ -59,6 +62,76 @@ class CanonicalNativeMigrationTest {
             assertFailsWith<DirectoryMigrationRequiredException> { fixture.canonical.move(database, fixture.partitionPath, listOf("moved")).await() }
             assertContentEquals(byteArrayOf(1, 2, 3), database.readSuspend { it.get(fixture.oldKey).await() })
         }
+    }
+
+    @Test
+    fun canonicalRemovalRejectsNestedLegacyPartitionBeforeClearingSiblings() = FoundationDbTestHarness().runAndReset {
+        val nodes = Subspace(prefixBytes("nodes"))
+        val content = Subspace(prefixBytes("content"))
+        val canonical = DirectoryLayer(nodes, content)
+        val legacy = DirectoryLayer.forLayout(DirectoryLayout.LEGACY_NATIVE, nodes, content)
+        val root = listOf("root")
+        val sibling = legacy.create(database, root + "a-sibling").await()
+        val partitionPath = root + "z-partition"
+        legacy.create(database, partitionPath, DirectoryLayer.PARTITION_LAYER).await()
+        val child = legacy.create(database, partitionPath + "child").await()
+        val siblingKey = sibling.pack("data")
+        val childKey = child.pack("data")
+        database.run { transaction ->
+            transaction.set(siblingKey, byteArrayOf(1))
+            transaction.set(childKey, byteArrayOf(2))
+        }
+
+        val transaction = database.createTransaction()
+        try {
+            val failure = assertFailsWith<DirectoryMigrationRequiredException> { canonical.remove(transaction, root).await() }
+            assertEquals(partitionPath, failure.path)
+            transaction.commit().await()
+        } finally { transaction.close() }
+
+        assertContentEquals(byteArrayOf(1), database.readSuspend { it.get(siblingKey).await() })
+        assertContentEquals(byteArrayOf(2), database.readSuspend { it.get(childKey).await() })
+        assertEquals(listOf("a-sibling", "z-partition"), legacy.list(database, root).await())
+    }
+
+    @Test
+    fun missingMoveSourceLeavesUninitializedMetadataUntouched() = FoundationDbTestHarness().runAndReset {
+        val nodes = Subspace(prefixBytes("nodes"))
+        val directory = DirectoryLayer(nodes, Subspace(prefixBytes("content")))
+        val version = nodes.get(nodes.getKey()).pack("version".encodeToByteArray())
+        val otherKey = key("other")
+
+        database.runSuspend { transaction ->
+            val failure = assertFailsWith<NoSuchDirectoryException> {
+                directory.move(transaction, listOf("missing"), listOf("destination")).await()
+            }
+            assertEquals(listOf("missing"), failure.path)
+            transaction.set(otherKey, byteArrayOf(1))
+        }
+
+        database.readSuspend { transaction ->
+            assertNull(transaction.get(version).await())
+            assertContentEquals(byteArrayOf(1), transaction.get(otherKey).await())
+        }
+    }
+
+    @Test
+    fun createOrOpenRequiresTheExistingPartitionToBeWritable() = FoundationDbTestHarness().runAndReset {
+        val nodes = Subspace(prefixBytes("partition-nodes"))
+        val content = Subspace(prefixBytes("partition-content"))
+        val directory = DirectoryLayer.from(nodes, content, allowManualPrefixes = true)
+        val partitionPath = listOf("partition")
+        val childPath = partitionPath + "existing"
+        val partitionPrefix = content.pack("manual-partition")
+        directory.create(database, partitionPath, DirectoryLayer.PARTITION_LAYER, partitionPrefix).await()
+        directory.create(database, childPath).await()
+
+        val partitionNodes = Subspace(partitionPrefix + byteArrayOf(0xfe.toByte()))
+        val version = partitionNodes.get(partitionNodes.getKey()).pack("version".encodeToByteArray())
+        database.run { it.set(version, byteArrayOf(1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0)) }
+
+        assertEquals(childPath, directory.open(database, childPath).await().path)
+        assertFailsWith<DirectoryVersionException> { directory.createOrOpen(database, childPath).await() }
     }
 
     @Test

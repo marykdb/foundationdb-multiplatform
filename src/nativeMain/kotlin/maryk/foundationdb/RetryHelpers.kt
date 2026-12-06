@@ -1,5 +1,7 @@
 package maryk.foundationdb
 
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runBlocking
 
 internal fun <T> runBlockingWithRetry(
@@ -27,22 +29,28 @@ internal suspend fun <T> executeWithRetry(
     // timeout and backoff state. Recreating it here would reset those limits.
     val txn = createTxn()
     try {
-        while (true) {
-            try {
-                val result = block(txn)
-                if (needsCommit) txn.commit().await()
-                return result
-            } catch (error: Throwable) {
-                if (!txn.handleOnError(error)) throw error
-            }
-        }
+        return txn.executeWithRetry(needsCommit, block)
     } finally {
         txn.close()
     }
 }
 
-private suspend fun Transaction.handleOnError(error: Throwable): Boolean {
-    if (error !is FDBException) return false
-    onError(error).await()
-    return true
+internal suspend fun <T> Transaction.executeWithRetry(
+    needsCommit: Boolean,
+    block: suspend (Transaction) -> T,
+): T {
+    val context = currentCoroutineContext()
+    while (true) {
+        context.ensureActive()
+        try {
+            val result = block(this)
+            // A body can return without suspending, even after its operation was cancelled.
+            context.ensureActive()
+            if (needsCommit) commit().await()
+            return result
+        } catch (error: FDBException) {
+            context.ensureActive()
+            onError(error).await()
+        }
+    }
 }

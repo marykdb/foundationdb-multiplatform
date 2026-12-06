@@ -4,31 +4,10 @@ actual object ByteArrayUtil {
     private val HEX = charArrayOf('0','1','2','3','4','5','6','7','8','9','a','b','c','d','e','f')
 
     actual fun join(vararg parts: ByteArray): ByteArray =
-        joinWithInterlude(null, parts)
+        byteArrayInterludeJoin(null, parts)
 
     actual fun join(interlude: ByteArray?, parts: List<ByteArray>?): ByteArray =
-        joinWithInterlude(interlude, parts?.toTypedArray() ?: emptyArray())
-
-    private fun joinWithInterlude(interlude: ByteArray?, parts: Array<out ByteArray>): ByteArray {
-        if (parts.isEmpty()) return ByteArray(0)
-        val actualInterlude = interlude ?: ByteArray(0)
-        val interludeSize = actualInterlude.size
-        var total = if (parts.isEmpty()) 0 else (parts.size - 1) * interludeSize
-        parts.forEach { total += it.size }
-        val dest = ByteArray(total)
-        var offset = 0
-        parts.forEachIndexed { index, part ->
-            if (part.isNotEmpty()) {
-                part.copyInto(dest, offset)
-                offset += part.size
-            }
-            if (index < parts.lastIndex && interludeSize > 0) {
-                actualInterlude.copyInto(dest, offset)
-                offset += interludeSize
-            }
-        }
-        return dest
-    }
+        byteArrayInterludeJoin(interlude, parts?.toTypedArray() ?: emptyArray())
 
     actual fun regionEquals(src: ByteArray?, start: Int, pattern: ByteArray?): Boolean {
         if (src == null) {
@@ -71,7 +50,7 @@ actual object ByteArrayUtil {
 
     actual fun nullCount(bytes: ByteArray): Int =
         bytes.count { it == 0.toByte() }
-    actual fun interludeJoin(interlude: ByteArray?, parts: Array<out ByteArray>): ByteArray = byteArrayInterludeJoin(interlude, parts)
+    actual fun interludeJoin(interlude: ByteArray?, parts: Array<out ByteArray>): ByteArray = byteArrayInterludeJoin(interlude, parts.copyOf())
     actual fun split(src: ByteArray, delimiter: ByteArray): List<ByteArray> = byteArraySplit(src, delimiter)
     actual fun split(src: ByteArray, offset: Int, length: Int, delimiter: ByteArray): List<ByteArray> = byteArraySplit(src, offset, length, delimiter)
     actual fun compareUnsigned(left: ByteArray, right: ByteArray): Int = byteArrayCompareUnsigned(left, right)

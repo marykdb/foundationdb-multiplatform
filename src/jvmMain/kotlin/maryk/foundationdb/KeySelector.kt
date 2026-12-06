@@ -4,7 +4,7 @@ actual class KeySelector internal constructor(
     internal val delegate: com.apple.foundationdb.KeySelector
 ) {
     actual constructor(key: ByteArray, orEqual: Boolean, offset: Int) :
-        this(com.apple.foundationdb.KeySelector(key, orEqual, offset))
+        this(com.apple.foundationdb.KeySelector(key.copyOf(), orEqual, offset))
 
     actual val key: ByteArray
         get() = delegate.key
@@ -20,15 +20,15 @@ actual class KeySelector internal constructor(
 
     actual companion object {
         actual fun lastLessThan(key: ByteArray): KeySelector =
-            KeySelector(com.apple.foundationdb.KeySelector.lastLessThan(key))
+            KeySelector(key, orEqual = false, offset = 0)
 
         actual fun lastLessOrEqual(key: ByteArray): KeySelector =
-            KeySelector(com.apple.foundationdb.KeySelector.lastLessOrEqual(key))
+            KeySelector(key, orEqual = true, offset = 0)
 
         actual fun firstGreaterThan(key: ByteArray): KeySelector =
-            KeySelector(com.apple.foundationdb.KeySelector.firstGreaterThan(key))
+            KeySelector(key, orEqual = true, offset = 1)
 
         actual fun firstGreaterOrEqual(key: ByteArray): KeySelector =
-            KeySelector(com.apple.foundationdb.KeySelector.firstGreaterOrEqual(key))
+            KeySelector(key, orEqual = false, offset = 1)
     }
 }

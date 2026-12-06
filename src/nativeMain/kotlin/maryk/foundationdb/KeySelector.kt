@@ -1,19 +1,22 @@
 package maryk.foundationdb
 
 actual class KeySelector actual constructor(
-    actual val key: ByteArray,
+    key: ByteArray,
     actual val orEqual: Boolean,
     actual val offset: Int
 ) {
+    internal val anchor = key.copyOf()
+    actual val key: ByteArray get() = anchor.copyOf()
+
     actual fun add(offset: Int): KeySelector =
-        KeySelector(key.copyOf(), orEqual, this.offset + offset)
+        KeySelector(anchor, orEqual, this.offset + offset)
 
     actual companion object {
         actual fun lastLessThan(key: ByteArray): KeySelector =
-            KeySelector(key.copyOf(), orEqual = false, offset = 0)
+            KeySelector(key, orEqual = false, offset = 0)
 
         actual fun lastLessOrEqual(key: ByteArray): KeySelector =
-            KeySelector(key.copyOf(), orEqual = true, offset = 0)
+            KeySelector(key, orEqual = true, offset = 0)
 
         /**
          * Must mirror FDB's Java bindings:
@@ -21,9 +24,9 @@ actual class KeySelector actual constructor(
          * firstGreaterOrEqual(k)=> (k, orEqual=false, offset=1)
          */
         actual fun firstGreaterThan(key: ByteArray): KeySelector =
-            KeySelector(key.copyOf(), orEqual = true, offset = 1)
+            KeySelector(key, orEqual = true, offset = 1)
 
         actual fun firstGreaterOrEqual(key: ByteArray): KeySelector =
-            KeySelector(key.copyOf(), orEqual = false, offset = 1)
+            KeySelector(key, orEqual = false, offset = 1)
     }
 }

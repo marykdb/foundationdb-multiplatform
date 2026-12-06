@@ -67,6 +67,25 @@ class ReviewRegressionTest {
     }
 
     @Test
+    fun unsupportedOuterDirectoryVersionBlocksPartitionRouting() = harness.runAndReset {
+        val nodes = Subspace(prefixBytes("partition-meta"))
+        val directories = DirectoryLayer(nodes, Subspace(prefixBytes("partition-data")))
+        val partition = listOf("partition")
+        val child = partition + "child"
+        directories.create(database, partition, DirectoryLayer.PARTITION_LAYER).await()
+        directories.create(database, child).await()
+        val version = nodes.get(nodes.getKey()).pack("version".encodeToByteArray())
+        database.run { it.set(version, byteArrayOf(2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)) }
+
+        assertFailsWith<DirectoryVersionException> { directories.open(database, child).await() }
+        assertFailsWith<DirectoryVersionException> { directories.exists(database, child).await() }
+        assertFailsWith<DirectoryVersionException> { directories.list(database, partition).await() }
+        assertFailsWith<DirectoryVersionException> { directories.createOrOpen(database, child).await() }
+        assertFailsWith<DirectoryVersionException> { directories.move(database, child, partition + "moved").await() }
+        assertFailsWith<DirectoryVersionException> { directories.remove(database, child).await() }
+    }
+
+    @Test
     fun unsupportedApiVersionsHaveConsistentValidation() {
         assertFailsWith<IllegalArgumentException> { FDB.selectAPIVersion(509) }
         assertFailsWith<IllegalArgumentException> { FDB.selectAPIVersion(ApiVersion.LATEST + 1) }

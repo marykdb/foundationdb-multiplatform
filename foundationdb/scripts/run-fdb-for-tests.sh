@@ -7,14 +7,8 @@ set -euo pipefail
 # - Ensures cluster is configured (single memory) if uninitialized.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
-BIN_DIR="$ROOT_DIR/foundationdb/bin"
+source "$SCRIPT_DIR/test-fdb-state.sh"
 LIB_DIR="$BIN_DIR/lib"
-
-CLUSTER_FILE="$ROOT_DIR/foundationdb/fdb.cluster"
-DATA_DIR="$ROOT_DIR/build/testdatastore/data"
-LOG_DIR="$ROOT_DIR/build/testdatastore/logs"
-PID_FILE="$ROOT_DIR/build/testdatastore/fdbserver.pid"
 
 FDB_LISTEN="${FDB_LISTEN:-127.0.0.1:4500}"
 FDB_VERSION_DEFAULT="7.3.81"
@@ -32,36 +26,38 @@ case "$(uname -s)" in
   Linux) export LD_LIBRARY_PATH="$LIB_DIR:${LD_LIBRARY_PATH:-}" ;;
 esac
 
-have() { command -v "$1" >/dev/null 2>&1; }
+if [[ ! -x "$BIN_DIR/fdbcli" ]]; then
+  echo "Missing FoundationDB CLI: $BIN_DIR/fdbcli" >&2
+  exit 1
+fi
+
+if [[ -f "$CLUSTER_FILE" ]]; then
+  if [[ "$(cat "$CLUSTER_FILE")" != test:*@"$FDB_LISTEN" ]]; then
+    echo "Existing test state uses a different listener. Stop and clean it before changing FDB_LISTEN." >&2
+    exit 1
+  fi
+else
+  cluster_id="$(od -An -N16 -tx1 /dev/urandom | tr -d '[:space:]')"
+  echo "test:$cluster_id@$FDB_LISTEN" > "$CLUSTER_FILE"
+fi
+export FDB_CLUSTER_FILE="$CLUSTER_FILE"
 
 server_started=false
+trap 'status=$?; if [[ "$status" != 0 && "$server_started" == true ]]; then FDB_CLEAN_MODE=none bash "$SCRIPT_DIR/stop-fdb-for-tests.sh" || true; fi' EXIT
 
 start_server() {
-  if [[ -f "$PID_FILE" ]] && kill -0 "$(cat "$PID_FILE" 2>/dev/null)" 2>/dev/null; then
-    server_started=false
-    return 0
+  if [[ -f "$PID_FILE" ]]; then
+    local pid
+    pid="$(cat "$PID_FILE")"
+    if is_running_pid "$pid"; then
+      require_test_server_version "$pid" "$FDB_VERSION"
+      return
+    fi
   fi
   rm -f "$PID_FILE"
 
-  # Ensure log file exists before redirect
-  touch "$LOG_DIR/fdbserver.out" || true
-
-  # Create a minimal cluster file if missing; fdbserver will update it.
-  if [[ ! -f "$CLUSTER_FILE" ]]; then
-    if command -v python3 >/dev/null 2>&1; then
-      cluster_id="$(python3 - <<'PY'
-import secrets
-print(secrets.token_hex(16))
-PY
-)"
-    else
-      cluster_id="$(LC_ALL=C tr -dc 'a-f0-9' < /dev/urandom | head -c 32)"
-    fi
-    echo "test:${cluster_id:-0123456789abcdef}@${FDB_LISTEN}" > "$CLUSTER_FILE"
-  fi
-
   set -x
-"$BIN_DIR/fdbserver" \
+  "$BIN_DIR/fdbserver" \
     --cluster-file "$CLUSTER_FILE" \
     --listen-address "$FDB_LISTEN" \
     --public-address "$FDB_LISTEN" \
@@ -73,7 +69,6 @@ PY
     --knob_disable_posix_kernel_aio=1 \
     --knob_desired_teams_per_server=1 \
     --knob_min_available_space_ratio=0.001 \
-    --knob_enable_tenant_management=1 \
     --memory 512MiB \
     --storage-memory 256MiB \
     --cache-memory 64MiB \
@@ -81,18 +76,14 @@ PY
   set +x
   echo $! > "$PID_FILE"
   server_started=true
+  printf '%s\n' "$FDB_VERSION" > "$SERVER_VERSION_FILE"
 }
 
 wait_ready() {
-  export FDB_CLUSTER_FILE="$CLUSTER_FILE"
-  # If we don't have fdbcli available, do a best-effort short wait and return success.
-  if [[ ! -x "$BIN_DIR/fdbcli" ]]; then
-    sleep 2
-    return 0
-  fi
   # Wait until the cluster reports as available.
-  for i in {1..180}; do
-    if "$BIN_DIR/fdbcli" --exec "status minimal" 2>/dev/null | grep -qi "The database is available"; then
+  for i in {1..60}; do
+    is_running_pid "$PID" || return 1
+    if "$BIN_DIR/fdbcli" --timeout 2 --exec "status minimal" 2>/dev/null | grep -qi "The database is available"; then
       return 0
     fi
     sleep 1
@@ -101,7 +92,6 @@ wait_ready() {
 }
 
 configure_if_needed() {
-  export FDB_CLUSTER_FILE="$CLUSTER_FILE"
   # Configure a single-memory test database; ignore errors if it already exists.
   if [[ -x "$BIN_DIR/fdbcli" ]]; then
     local configure_output
@@ -117,7 +107,6 @@ configure_if_needed() {
 }
 
 ensure_tenant_mode() {
-  export FDB_CLUSTER_FILE="$CLUSTER_FILE"
   if [[ -x "$BIN_DIR/fdbcli" ]]; then
     local tenant_output
     tenant_output="$("$BIN_DIR/fdbcli" --timeout 15 --exec "configure tenant_mode=optional_experimental" 2>&1 || true)"
@@ -132,18 +121,13 @@ ensure_tenant_mode() {
 }
 
 verify_tenant_support() {
-  export FDB_CLUSTER_FILE="$CLUSTER_FILE"
-  if [[ -x "$BIN_DIR/fdbcli" ]]; then
-    local verify_output
-    verify_output="$("$BIN_DIR/fdbcli" --timeout 15 --exec "tenant list" 2>&1 || true)"
-    if grep -qi "Tenants have been disabled" <<<"$verify_output"; then
-      echo "Tenant list failed: $verify_output" >&2
-      return 1
-    fi
-    if [[ -n "$verify_output" ]]; then
-      echo "$verify_output"
-    fi
+  local verify_output
+  if ! verify_output="$("$BIN_DIR/fdbcli" --timeout 15 --exec "tenant list" 2>&1)" ||
+     grep -qiE '^(error:|.*tenants have been disabled)' <<<"$verify_output"; then
+    echo "Tenant list failed: $verify_output" >&2
+    return 1
   fi
+  echo "$verify_output"
 }
 
 start_server
@@ -157,19 +141,20 @@ fi
 
 # Fail fast if server exited immediately
 sleep 0.5
-if ! kill -0 "$(cat "$PID_FILE" 2>/dev/null)" 2>/dev/null; then
+if ! is_running_pid "$PID"; then
   echo "fdbserver exited immediately; see $LOG_DIR/fdbserver.out" >&2
   exit 1
 fi
 
 # Ensure configuration happens before waiting for availability
-configure_if_needed || true
-ensure_tenant_mode || true
-verify_tenant_support || true
+configure_if_needed
 
 if ! wait_ready; then
   echo "fdbserver did not become ready in time" >&2
   exit 1
 fi
+
+ensure_tenant_mode
+verify_tenant_support
 
 echo "FoundationDB is ready for tests (PID $(cat "$PID_FILE"))"

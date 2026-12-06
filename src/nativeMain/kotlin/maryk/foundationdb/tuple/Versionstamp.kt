@@ -58,7 +58,6 @@ actual class Versionstamp private constructor(
         }
 
         actual fun unpackUserVersion(bytes: ByteArray, offset: Int): Int {
-            if (offset < 0 || offset + 1 >= bytes.size) return 0
             return (((bytes[offset].toInt() and 0xff) shl 8) or (bytes[offset + 1].toInt() and 0xff))
         }
     }

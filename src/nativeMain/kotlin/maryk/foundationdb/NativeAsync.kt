@@ -24,16 +24,16 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import platform.posix.sched_yield
 import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
-private var supervisorJob = SupervisorJob()
-private var futureScope = CoroutineScope(supervisorJob + Dispatchers.Default)
-private val futureScopeLock = AtomicInt(UNSET)
+private val futureScope = AtomicReference(CoroutineScope(SupervisorJob() + Dispatchers.Default))
 private val nativeCallbackScope = CoroutineScope(Dispatchers.Default)
 private const val UNSET = 0
 private const val SET = 1
@@ -168,13 +168,11 @@ internal actual fun <T> fdbFutureFromSuspend(onCompletion: (Throwable?) -> Unit,
 
 private fun <T> coroutineFuture(block: suspend () -> T, onCompletion: ((Throwable?) -> Unit)?): FdbFuture<T> {
     val deferred = CompletableDeferred<T>()
-    val job = withFutureScopeLock {
-        futureScope.launch {
-            try {
-                deferred.complete(block())
-            } catch (t: Throwable) {
-                deferred.completeExceptionally(t)
-            }
+    val job = futureScope.load().launch {
+        try {
+            deferred.complete(block())
+        } catch (t: Throwable) {
+            deferred.completeExceptionally(t)
         }
     }
     // A cancelled queued launch never enters the body's try/catch. Complete its promise
@@ -205,22 +203,8 @@ internal fun resetNativeFutureScope() = resetNativeFutureScope(Dispatchers.Defau
 
 /** Allows deterministic queue/shutdown tests without relying on platform scheduler saturation. */
 internal fun resetNativeFutureScope(dispatcher: CoroutineDispatcher) {
-    withFutureScopeLock {
-        supervisorJob.cancel()
-        supervisorJob = SupervisorJob()
-        futureScope = CoroutineScope(supervisorJob + dispatcher)
-    }
-}
-
-private inline fun <T> withFutureScopeLock(block: () -> T): T {
-    while (!futureScopeLock.compareAndSet(UNSET, SET)) {
-        sched_yield()
-    }
-    try {
-        return block()
-    } finally {
-        futureScopeLock.store(UNSET)
-    }
+    // Publishing the new scope before cancelling allows cleanup handlers to start work safely.
+    futureScope.exchange(CoroutineScope(SupervisorJob() + dispatcher)).cancel()
 }
 
 // Job.isCancelled also reports ordinary exceptional completion. FdbFuture follows

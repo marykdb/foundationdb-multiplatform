@@ -11,6 +11,7 @@ expect class Range(begin: ByteArray, end: ByteArray) {
     override fun hashCode(): Int
 
     companion object {
+        /** Takes a snapshot of [prefix] and constructs the bounds covering its keys. */
         fun startsWith(prefix: ByteArray): Range
     }
 }

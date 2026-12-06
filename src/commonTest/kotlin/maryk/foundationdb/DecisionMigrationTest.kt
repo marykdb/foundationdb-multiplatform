@@ -14,6 +14,43 @@ import kotlin.test.assertTrue
 
 class DecisionMigrationTest {
     private val harness = FoundationDbTestHarness()
+
+    @Test fun prefixBatchesCanMoveSmallRowsBeforeEncounteringAnOversizedOne() = harness.runAndReset {
+        val source = Subspace(prefixBytes("source"))
+        val target = Subspace(prefixBytes("target"))
+        val migration = PrefixMigration(source, target)
+        val oversized = ByteArray(1500) { 8 }
+        database.run { transaction ->
+            transaction.set(source.pack("a"), byteArrayOf(1))
+            transaction.set(source.pack("b"), oversized)
+        }
+
+        val small = database.readSuspend { migration.inspect(it, byteLimit = 512) }
+        assertEquals(1, small.keyCount)
+        assertEquals(1, database.runSuspend { migration.apply(it, small) })
+        assertFailsWith<IllegalArgumentException> { database.readSuspend { migration.inspect(it, byteLimit = 512) } }
+        val large = database.readSuspend { migration.inspect(it, byteLimit = 4096) }
+        assertEquals(1, database.runSuspend { migration.apply(it, large) })
+        assertContentEquals(oversized, database.readSuspend { it.get(target.pack("b")).await() })
+    }
+
+    @Test fun prefixBudgetCountsTheSuffixOfEachDestinationKey() = harness.runAndReset {
+        val from = Subspace(prefixBytes("from"))
+        val to = Subspace(prefixBytes("to"))
+        val prefix = from.getKey()
+        val first = prefix + ByteArray(100)
+        val second = prefix + ByteArray(100) { 1 }
+        database.run { transaction ->
+            transaction.set(first, byteArrayOf(1))
+            transaction.set(second, byteArrayOf(2))
+        }
+        val migration = PrefixMigration(from, to)
+        val budgetWithoutDestinationSuffixes = 2 * (first.size + 1 + to.getKey().size)
+        val batch = database.readSuspend { migration.inspect(it, byteLimit = budgetWithoutDestinationSuffixes) }
+        assertEquals(1, batch.keyCount)
+        assertContentEquals(first, batch.entries().single().key)
+    }
+
     @Test fun reviewedPrefixBatchesRejectCollisionsAndResume() = harness.runAndReset {
         val from = Subspace(prefixBytes("from"))
         val to = Subspace(prefixBytes("to"))

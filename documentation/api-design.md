@@ -66,7 +66,8 @@ Finite range summaries distinguish exhaustion from additional available rows and
 the last returned key, including when the terminal page is empty.
 
 Locality boundary iterators own a separate transaction, including when created from a
-caller transaction. They do not change the caller's options or require it to remain open.
+caller transaction. The iterator closes its transaction on exhaustion or a read failure.
+It leaves the caller's options alone and can finish after the caller closes its transaction.
 An already available successful read version is copied. Native boundary reads retry
 retryable errors and resume after the last emitted boundary. Close the iterator after
 early termination; materialized boundary reads manage cleanup automatically.
@@ -125,6 +126,9 @@ no equivalent JVM detector or reliable inference for arbitrary raw keys. Read th
 [short Native upgrade guide](native-layout-upgrade.md) and
 [migration details](migrations.md) before opening affected data. The offline migration
 runner verifies copied data, retains the source and leaves application cutover explicit.
+
+On Native, `open` and `exists` can read a directory layer with a newer minor metadata
+version. `createOrOpen` requires write compatibility even for an existing directory.
 
 ## Development checks
 

@@ -5,7 +5,6 @@ import com.apple.foundationdb.directory.DirectorySubspace as JavaDirectorySubspa
 import maryk.foundationdb.FdbFuture
 import maryk.foundationdb.Transaction
 import maryk.foundationdb.subspace.Subspace
-import maryk.foundationdb.mapToFdbFuture
 import maryk.foundationdb.tuple.Tuple
 
 actual open class DirectorySubspace internal constructor(
@@ -15,21 +14,17 @@ actual open class DirectorySubspace internal constructor(
         get() = directoryDelegate.path
 
     actual override val layer: ByteArray
-        get() = directoryDelegate.layer
+        get() = directoryDelegate.layer.copyOf()
 
     actual override fun pack(): ByteArray = directoryDelegate.pack()
 
     actual override fun pack(tuple: Tuple): ByteArray = directoryDelegate.pack(tuple.delegate)
 
     actual fun createOrOpen(transaction: Transaction, path: List<String>): FdbFuture<DirectorySubspace> =
-        directoryDelegate.createOrOpen(transaction.delegate, path)
-            .mapDirectoryExceptions()
-            .mapToFdbFuture(::DirectorySubspace)
+        createOrOpen(context = transaction, subpath = path)
 
     actual fun open(transaction: Transaction, path: List<String>): FdbFuture<DirectorySubspace> =
-        directoryDelegate.open(transaction.delegate, path)
-            .mapDirectoryExceptions()
-            .mapToFdbFuture(::DirectorySubspace)
+        open(context = transaction, subpath = path)
 }
 
 actual fun DirectorySubspace.asDirectory(): Directory = Directory(directoryDelegate)

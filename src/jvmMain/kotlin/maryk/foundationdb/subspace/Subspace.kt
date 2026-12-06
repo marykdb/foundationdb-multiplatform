@@ -25,7 +25,8 @@ actual open class Subspace internal constructor(
 
     actual open fun pack(tuple: Tuple): ByteArray = delegate.pack(tuple.delegate)
 
-    actual open fun packWithVersionstamp(tuple: Tuple): ByteArray = delegate.packWithVersionstamp(tuple.delegate)
+    // getKey applies the directory partition's subspace restriction before packing the tuple.
+    actual open fun packWithVersionstamp(tuple: Tuple): ByteArray = tuple.packWithVersionstamp(delegate.getKey())
 
     actual open fun unpack(key: ByteArray): Tuple = Tuple(delegate.unpack(key))
 

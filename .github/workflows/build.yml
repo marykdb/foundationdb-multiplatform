@@ -103,7 +103,7 @@ jobs:
           bash foundationdb/scripts/install-foundationdb.sh
           file foundationdb/bin/fdbserver foundationdb/bin/fdbcli foundationdb/bin/lib/libfdb_c.so | grep -q 'ARM aarch64'
           bash foundationdb/scripts/run-fdb-for-tests.sh
-          export FDB_CLUSTER_FILE="$PWD/foundationdb/fdb.cluster"
+          export FDB_CLUSTER_FILE="$PWD/build/testdatastore/fdb.cluster"
           export LD_LIBRARY_PATH="$PWD/foundationdb/bin/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           chmod +x build/linux-arm64-tests/test.kexe
           build/linux-arm64-tests/test.kexe --ktest_logger=SIMPLE '--ktest_filter=*-maryk.foundationdb.LegacyApiVersionTest.*:maryk.foundationdb.LegacyVersionstampApiTest.*:maryk.foundationdb.MetricsBenchmarkNativeTest.*'

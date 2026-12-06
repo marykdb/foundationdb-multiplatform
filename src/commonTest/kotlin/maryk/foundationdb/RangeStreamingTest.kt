@@ -2,10 +2,34 @@
 package maryk.foundationdb
 
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 
 class RangeStreamingTest {
     private val harness = FoundationDbTestHarness()
+
+    @Test
+    fun rangeCapturesItsBoundsBeforeTheCallerReusesTheBuffers() = harness.runAndReset {
+        val prefix = key("stream", "bounds")
+        database.run { it.set(prefix + byteArrayOf(1), byteArrayOf(2)) }
+        database.readSuspend { transaction ->
+            val bounds = Range.startsWith(prefix)
+            val result = transaction.getRange(bounds.begin, bounds.end)
+            bounds.begin.fill(0)
+            bounds.end.fill(0)
+            assertContentEquals(byteArrayOf(2), result.asList().await().single().value)
+        }
+    }
+
+    @Test
+    fun keySelectorDoesNotExposeItsAnchorBuffer() {
+        val input = byteArrayOf(1, 2)
+        val selector = KeySelector(input, false, 1)
+        input.fill(0)
+        selector.key.fill(0)
+        assertContentEquals(byteArrayOf(1, 2), selector.key)
+        assertContentEquals(byteArrayOf(1, 2), selector.add(2).key)
+    }
 
     @Test
     fun `range iterator streams in order`() = harness.runAndReset {

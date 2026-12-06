@@ -1,30 +1,38 @@
 package maryk.foundationdb
 
+import com.apple.foundationdb.KeyValue as JavaKeyValue
+import com.apple.foundationdb.MappedKeyValue as JavaMappedKeyValue
+import com.apple.foundationdb.async.AsyncIterable as JavaIterable
 import maryk.foundationdb.async.AsyncIterable
+import maryk.foundationdb.async.JavaAsyncIterable
 
 actual open class ReadTransaction internal constructor(
     internal open val delegate: com.apple.foundationdb.ReadTransaction
 ) : ReadTransactionContext {
-    private fun wrap(iterable: com.apple.foundationdb.async.AsyncIterable<*>): AsyncIterable<KeyValue> =
-        AsyncIterable(iterable) { KeyValue(it as com.apple.foundationdb.KeyValue) }
-
-    private fun wrapMapped(iterable: com.apple.foundationdb.async.AsyncIterable<*>): AsyncIterable<MappedKeyValue> =
-        AsyncIterable(iterable) { value ->
-            val mapped = value as com.apple.foundationdb.MappedKeyValue
-            mapped.toKotlinMappedKeyValue()
+    private fun <T> wrapRange(
+        limit: Int,
+        mode: StreamingMode,
+        query: (StreamingMode) -> JavaIterable<*>,
+        mapper: (Any?) -> T,
+    ): AsyncIterable<T> {
+        val iterable = query(mode)
+        val listMode = listStreamingMode(mode, limit)
+        return JavaAsyncIterable(iterable, mapper) {
+            if (listMode == mode) iterable else query(listMode)
         }
+    }
 
     actual fun get(key: ByteArray): FdbFuture<ByteArray?> =
         delegate.get(key).toOperationFdbFuture()
 
     actual fun getRange(begin: ByteArray, end: ByteArray): AsyncIterable<KeyValue> =
-        wrap(delegate.getRange(begin, end))
+        getRange(begin, end, 0, false)
 
     actual fun getRange(begin: ByteArray, end: ByteArray, limit: Int): AsyncIterable<KeyValue> =
-        wrap(delegate.getRange(begin, end, checkedRangeLimit(limit)))
+        getRange(begin, end, limit, false)
 
     actual fun getRange(begin: ByteArray, end: ByteArray, limit: Int, reverse: Boolean): AsyncIterable<KeyValue> =
-        wrap(delegate.getRange(begin, end, checkedRangeLimit(limit), reverse))
+        getRange(begin, end, limit, reverse, StreamingMode.ITERATOR)
 
     actual fun getRange(
         begin: ByteArray,
@@ -33,7 +41,7 @@ actual open class ReadTransaction internal constructor(
         reverse: Boolean,
         streamingMode: StreamingMode
     ): AsyncIterable<KeyValue> =
-        wrap(delegate.getRange(begin, end, checkedRangeLimit(limit), reverse, streamingMode.toJava()))
+        getRange(KeySelector.firstGreaterOrEqual(begin), KeySelector.firstGreaterOrEqual(end), limit, reverse, streamingMode)
 
     actual fun getMappedRange(begin: ByteArray, end: ByteArray, mapper: ByteArray): AsyncIterable<MappedKeyValue> =
         getMappedRange(begin, end, mapper, limit = 0)
@@ -68,13 +76,13 @@ actual open class ReadTransaction internal constructor(
         )
 
     actual fun getRange(range: Range): AsyncIterable<KeyValue> =
-        wrap(delegate.getRange(range.delegate))
+        getRange(range.begin, range.end)
 
     actual fun getRange(range: Range, limit: Int): AsyncIterable<KeyValue> =
-        wrap(delegate.getRange(range.delegate, checkedRangeLimit(limit)))
+        getRange(range.begin, range.end, limit)
 
     actual fun getRange(range: Range, limit: Int, reverse: Boolean): AsyncIterable<KeyValue> =
-        wrap(delegate.getRange(range.delegate, checkedRangeLimit(limit), reverse))
+        getRange(range.begin, range.end, limit, reverse)
 
     actual fun getRange(
         range: Range,
@@ -82,7 +90,7 @@ actual open class ReadTransaction internal constructor(
         reverse: Boolean,
         streamingMode: StreamingMode
     ): AsyncIterable<KeyValue> =
-        wrap(delegate.getRange(range.delegate, checkedRangeLimit(limit), reverse, streamingMode.toJava()))
+        getRange(range.begin, range.end, limit, reverse, streamingMode)
 
     actual fun getMappedRange(range: Range, mapper: ByteArray): AsyncIterable<MappedKeyValue> =
         getMappedRange(range, mapper, limit = 0)
@@ -108,10 +116,10 @@ actual open class ReadTransaction internal constructor(
         getMappedRange(range.begin, range.end, mapper, limit, reverse, streamingMode)
 
     actual fun getRange(begin: KeySelector, end: KeySelector): AsyncIterable<KeyValue> =
-        wrap(delegate.getRange(begin.delegate, end.delegate))
+        getRange(begin, end, 0, false)
 
     actual fun getRange(begin: KeySelector, end: KeySelector, limit: Int, reverse: Boolean): AsyncIterable<KeyValue> =
-        wrap(delegate.getRange(begin.delegate, end.delegate, checkedRangeLimit(limit), reverse))
+        getRange(begin, end, limit, reverse, StreamingMode.ITERATOR)
 
     actual fun getRange(
         begin: KeySelector,
@@ -119,8 +127,13 @@ actual open class ReadTransaction internal constructor(
         limit: Int,
         reverse: Boolean,
         streamingMode: StreamingMode
-    ): AsyncIterable<KeyValue> =
-        wrap(delegate.getRange(begin.delegate, end.delegate, checkedRangeLimit(limit), reverse, streamingMode.toJava()))
+    ): AsyncIterable<KeyValue> {
+        val transaction = delegate
+        return wrapRange(checkedRangeLimit(limit), streamingMode,
+            { mode -> transaction.getRange(begin.delegate, end.delegate, limit, reverse, mode.toJava()) },
+            { KeyValue.fromDelegate(it as JavaKeyValue) },
+        )
+    }
 
     actual fun getMappedRange(begin: KeySelector, end: KeySelector, mapper: ByteArray): AsyncIterable<MappedKeyValue> =
         getMappedRange(begin, end, mapper, limit = 0, reverse = false)
@@ -141,8 +154,14 @@ actual open class ReadTransaction internal constructor(
         limit: Int,
         reverse: Boolean,
         streamingMode: StreamingMode
-    ): AsyncIterable<MappedKeyValue> =
-        wrapMapped(delegate.getMappedRange(begin.delegate, end.delegate, mapper, checkedRangeLimit(limit), reverse, streamingMode.toJava()))
+    ): AsyncIterable<MappedKeyValue> {
+        val transaction = delegate
+        val mapping = mapper.copyOf()
+        return wrapRange(checkedRangeLimit(limit), streamingMode,
+            { mode -> transaction.getMappedRange(begin.delegate, end.delegate, mapping, limit, reverse, mode.toJava()) },
+            { (it as JavaMappedKeyValue).toKotlinMappedKeyValue() },
+        )
+    }
 
     actual fun getReadVersion(): FdbFuture<Long> =
         delegate.getReadVersion().toFdbFuture()

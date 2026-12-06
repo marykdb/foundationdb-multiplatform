@@ -35,8 +35,6 @@ fun <T> closeableAsyncIterator(items: List<T>, closeAction: () -> Unit = {}): Cl
 fun <T> CloseableAsyncIterator(items: List<T>, closeAction: () -> Unit): CloseableAsyncIterator<T> =
     ListCloseableAsyncIterator(items, closeAction)
 
-internal expect fun <T> ownedCloseableIterator(source: AsyncIterator<T>, closeAction: () -> Unit): CloseableAsyncIterator<T>
-
 private class ListCloseableAsyncIterator<T>(items: List<T>, private val closeAction: () -> Unit) :
     ListAsyncIterator<T>(), CloseableAsyncIterator<T> {
     private val closed = AtomicInt(0)

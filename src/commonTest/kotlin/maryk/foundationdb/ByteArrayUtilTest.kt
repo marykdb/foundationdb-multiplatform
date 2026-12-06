@@ -22,6 +22,14 @@ class ByteArrayUtilTest {
     }
 
     @Test
+    fun joinRejectsResultsLargerThanAnArray() {
+        val megabyte = ByteArray(1 shl 20)
+        assertFailsWith<IllegalArgumentException> { ByteArrayUtil.join(null, List(2048) { megabyte }) }
+        val empty = byteArrayOf()
+        assertFailsWith<IllegalArgumentException> { ByteArrayUtil.interludeJoin(megabyte, Array(2049) { empty }) }
+    }
+
+    @Test
     fun regionEqualsValidatesInput() {
         val data = "abcdef".encodeToByteArray()
         assertTrue(ByteArrayUtil.regionEquals(data, 2, "cd".encodeToByteArray()))

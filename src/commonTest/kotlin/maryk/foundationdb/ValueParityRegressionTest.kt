@@ -10,10 +10,30 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class ValueParityRegressionTest {
+    @Test fun packedSizeCountsIntegerZeroAsOneByte() {
+        val encoded = byteArrayOf(0x14)
+        for (zero in listOf(Tuple.from(0), Tuple.from(0L), Tuple.from(TupleInteger.fromLong(0)), Tuple.fromBytes(encoded))) {
+            assertContentEquals(encoded, zero.pack())
+            assertEquals(1, zero.getPackedSize())
+        }
+        val nested = Tuple.from(listOf(0, 0L, 1))
+        assertEquals(6, nested.getPackedSize())
+        assertEquals(nested.pack().size, nested.getPackedSize())
+    }
+
+    @Test fun unpackedVersionstampUserVersionRejectsInvalidOffsets() {
+        val bytes = byteArrayOf(0x7f, 0xff.toByte())
+        assertEquals(0x7fff, Versionstamp.unpackUserVersion(bytes, 0))
+        for (offset in listOf(-1, 1, bytes.size, Int.MAX_VALUE)) {
+            assertFailsWith<IndexOutOfBoundsException> { Versionstamp.unpackUserVersion(bytes, offset) }
+        }
+    }
+
     @OptIn(ExperimentalUuidApi::class)
     @Test fun iterableComparatorUsesTupleOrderForUnicodeBytesNullsAndNestedValues() {
         val comparator = IterableComparator<Any?>()

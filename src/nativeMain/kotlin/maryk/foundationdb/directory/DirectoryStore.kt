@@ -4,7 +4,6 @@ import maryk.foundationdb.Range
 import maryk.foundationdb.ReadTransaction
 import maryk.foundationdb.StreamingMode
 import maryk.foundationdb.Transaction
-import maryk.foundationdb.awaitBlocking
 import maryk.foundationdb.collectRange
 import maryk.foundationdb.nextKey
 import maryk.foundationdb.subspace.Subspace
@@ -35,7 +34,7 @@ internal object DirectoryStore {
         path: List<String>,
         layer: ByteArray,
         context: DirectoryContext
-    ): DirectorySubspace = createOrOpenInternal(transaction, path, layer, prefixOverride = null, allowCreate = true, allowOpen = true, context = context)
+    ): DirectorySubspace = createOrOpenInternal(transaction, path, layer, prefixOverride = null, allowOpen = true, context = context)
 
     suspend fun createDirectory(
         transaction: Transaction,
@@ -43,47 +42,52 @@ internal object DirectoryStore {
         layer: ByteArray,
         prefixOverride: ByteArray? = null,
         context: DirectoryContext
-    ): DirectorySubspace = createOrOpenInternal(transaction, path, layer, prefixOverride, allowCreate = true, allowOpen = false, context = context)
+    ): DirectorySubspace = createOrOpenInternal(transaction, path, layer, prefixOverride, allowOpen = false, context = context)
 
     suspend fun openDirectory(readTransaction: ReadTransaction, path: List<String>, layer: ByteArray, context: DirectoryContext): DirectorySubspace? {
-        route(readTransaction, path, context, false)?.let { return openDirectory(readTransaction, it.second, layer, it.first) }
         verifyVersion(readTransaction, writeAccess = false, context = context)
+        route(readTransaction, path, context, false)?.let { return openDirectory(readTransaction, it.second, layer, it.first) }
         if (path.isEmpty()) throw DirectoryVersionException("Cannot open root directory")
         val node = find(readTransaction, path, context)
         if (!node.exists) return null
-        validateLayer(node.layer, layer, path)
+        validateLayer(node.layer, layer, path, context)
         if (node.layer.contentEquals(PARTITION_LAYER)) validatePartitionLayout(readTransaction, dataPrefix(node.subspace!!, context), context, path)
         return buildDirectorySubspace(node, context)
     }
 
     suspend fun exists(readTransaction: ReadTransaction, path: List<String>, layer: ByteArray, context: DirectoryContext): Boolean {
-        route(readTransaction, path, context, false)?.let { return exists(readTransaction, it.second, layer, it.first) }
         verifyVersion(readTransaction, writeAccess = false, context = context)
+        route(readTransaction, path, context, false)?.let { return exists(readTransaction, it.second, layer, it.first) }
         val node = find(readTransaction, path, context)
         if (!node.exists) return false
-        validateLayer(node.layer, layer, path)
+        validateLayer(node.layer, layer, path, context)
         if (node.layer.contentEquals(PARTITION_LAYER)) validatePartitionLayout(readTransaction, dataPrefix(node.subspace!!, context), context, path)
         return true
     }
 
     suspend fun remove(transaction: Transaction, path: List<String>, context: DirectoryContext): Boolean {
         requireWritableLayout(context)
-        route(transaction, path, context, false)?.let { return remove(transaction, it.second, it.first) }
         verifyVersion(transaction, writeAccess = true, context = context)
+        route(transaction, path, context, false)?.let { return remove(transaction, it.second, it.first) }
         if (path.isEmpty()) throw DirectoryVersionException("Cannot remove root directory")
         val node = find(transaction, path, context)
         if (!node.exists) return false
         if (node.layer.contentEquals(PARTITION_LAYER)) validatePartitionLayout(transaction, dataPrefix(node.subspace!!, context), context, path)
-        removeRecursive(transaction, node.subspace!!, context, path)
-        removeFromParent(transaction, path, context)
+        val ranges = mutableListOf<Range>()
+        collectRemovalRanges(transaction, node.subspace!!, context, path, ranges)
+        val parentKey = parentPointer(transaction, path, context)
+        // A caller may handle a layout/read failure and still commit other work.
+        // Resolve and validate the entire subtree before staging the first clear.
+        for (range in ranges) transaction.clear(range)
+        transaction.clear(parentKey)
         return true
     }
 
     suspend fun listChildren(readTransaction: ReadTransaction, path: List<String>, limit: Int, context: DirectoryContext): List<String> {
-        route(readTransaction, path, context, true)?.let { return listChildren(readTransaction, it.second, limit, it.first) }
         verifyVersion(readTransaction, writeAccess = false, context = context)
+        route(readTransaction, path, context, true)?.let { return listChildren(readTransaction, it.second, limit, it.first) }
         val node = find(readTransaction, path, context)
-        if (!node.exists) throw NoSuchDirectoryException(path)
+        if (!node.exists) throw NoSuchDirectoryException(context.pathPrefix + path)
         val subdir = node.subspace!!.get(SUB_DIR_KEY)
         val range = subdir.range()
         val result = readTransaction.collectRange(range.begin, range.end, limit, reverse = false, streamingMode = StreamingMode.WANT_ALL).await()
@@ -92,40 +96,49 @@ internal object DirectoryStore {
 
     suspend fun move(transaction: Transaction, oldPath: List<String>, newPath: List<String>, context: DirectoryContext): DirectorySubspace {
         requireWritableLayout(context)
+        val missingVersionKey = checkVersion(transaction, writeAccess = true, context = context)
         val oldRoute = route(transaction, oldPath, context, false)
+        val oldNode = if (oldRoute == null) {
+            find(transaction, oldPath, context).also { node ->
+                if (!node.exists) throw NoSuchDirectoryException(context.pathPrefix + oldPath)
+                if (node.layer.contentEquals(PARTITION_LAYER)) {
+                    validatePartitionLayout(transaction, dataPrefix(checkNotNull(node.subspace), context), context, oldPath)
+                }
+            }
+        } else null
         val newRoute = route(transaction, newPath, context, false)
         if (oldRoute != null || newRoute != null) {
             if (oldRoute == null || newRoute == null || oldRoute.first.pathPrefix != newRoute.first.pathPrefix) {
-                throw DirectoryMoveException(oldPath, newPath, "Cannot move between directory partitions")
+                throw DirectoryMoveException(context.pathPrefix + oldPath, context.pathPrefix + newPath, "Cannot move between directory partitions")
             }
-            return move(transaction, oldRoute.second, newRoute.second, oldRoute.first)
+            val moved = move(transaction, oldRoute.second, newRoute.second, oldRoute.first)
+            if (missingVersionKey != null) transaction.set(missingVersionKey, VERSION_BYTES)
+            return moved
         }
-        verifyVersion(transaction, writeAccess = true, context = context)
-        if (newPath.isEmpty()) throw DirectoryMoveException(oldPath, newPath, "Cannot move to root")
-        if (oldPath == newPath) throw DirectoryMoveException(oldPath, newPath, "Source and destination must differ")
-
-        val oldNode = find(transaction, oldPath, context)
         val newNode = find(transaction, newPath, context)
-
-        if (!oldNode.exists) throw NoSuchDirectoryException(oldPath)
-        if (newNode.exists) throw DirectoryAlreadyExistsException(newPath)
+        if (newNode.exists) {
+            if (newNode.layer.contentEquals(PARTITION_LAYER)) {
+                validatePartitionLayout(transaction, dataPrefix(checkNotNull(newNode.subspace), context), context, newPath)
+            }
+            throw DirectoryAlreadyExistsException(context.pathPrefix + newPath)
+        }
 
         val newParentPath = newPath.dropLast(1)
         val newParent = find(transaction, newParentPath, context)
-        if (!newParent.exists) throw NoSuchDirectoryException(newParentPath)
+        if (!newParent.exists) throw NoSuchDirectoryException(context.pathPrefix + newParentPath)
 
-        val prefix = dataPrefix(oldNode.subspace!!, context)
-        val layerData = oldNode.layer
-        if (layerData.contentEquals(PARTITION_LAYER)) validatePartitionLayout(transaction, prefix, context, oldPath)
+        val source = checkNotNull(oldNode)
+        val prefix = dataPrefix(checkNotNull(source.subspace), context)
 
         // update parent pointers
+        val oldKey = parentPointer(transaction, oldPath, context)
         val parentSubdir = newParent.subspace!!.get(SUB_DIR_KEY)
         val newKey = parentSubdir.pack(newPath.last())
+        if (missingVersionKey != null) transaction.set(missingVersionKey, VERSION_BYTES)
         transaction.set(newKey, prefix)
+        transaction.clear(oldKey)
 
-        removeFromParent(transaction, oldPath, context)
-
-        return buildDirectorySubspace(Node(nodeWithPrefix(prefix, context), newPath, layerData, true), context)
+        return buildDirectorySubspace(Node(nodeWithPrefix(prefix, context), newPath, source.layer, true), context)
     }
 
     private suspend fun createOrOpenInternal(
@@ -133,37 +146,46 @@ internal object DirectoryStore {
         path: List<String>,
         layer: ByteArray,
         prefixOverride: ByteArray?,
-        allowCreate: Boolean,
         allowOpen: Boolean,
         context: DirectoryContext
     ): DirectorySubspace {
+        verifyVersion(transaction, writeAccess = false, context = context)
         route(transaction, path, context, false)?.let {
-            return createOrOpenInternal(transaction, it.second, layer, prefixOverride, allowCreate, allowOpen, it.first)
+            return createOrOpenInternal(transaction, it.second, layer, prefixOverride, allowOpen, it.first)
         }
-        verifyVersion(transaction, writeAccess = allowCreate && context.layout != DirectoryLayout.LEGACY_NATIVE_FLAT_PARTITIONS, context = context)
         if (path.isEmpty()) throw DirectoryVersionException("Cannot open root directory")
 
         if (prefixOverride != null && !context.allowManualPrefixes) {
             throw DirectoryVersionException("Manual prefixes not enabled for this directory layer")
         }
+        if (context.layout != DirectoryLayout.LEGACY_NATIVE_FLAT_PARTITIONS) {
+            // Native callers use createOrOpen as a writable directory check at startup.
+            verifyVersion(transaction, writeAccess = true, context = context)
+        }
 
         val existing = find(transaction, path, context)
         if (existing.exists) {
             if (existing.layer.contentEquals(PARTITION_LAYER)) validatePartitionLayout(transaction, dataPrefix(existing.subspace!!, context), context, path)
-            validateLayer(existing.layer, layer, path)
-            if (!allowOpen) throw DirectoryAlreadyExistsException(path)
+            if (!allowOpen) throw DirectoryAlreadyExistsException(context.pathPrefix + path)
+            validateLayer(existing.layer, layer, path, context)
             return buildDirectorySubspace(existing, context)
         }
 
-        if (!allowCreate) throw NoSuchDirectoryException(path)
         requireWritableLayout(context)
 
+        // Check a requested prefix before creating missing parent directories.
+        if (prefixOverride != null && !isPrefixFree(transaction, prefixOverride, context)) {
+            throw DirectoryVersionException("Directory prefix not free")
+        }
         val parentNode = ensureParent(transaction, path, context)
         val prefix = prefixOverride ?: allocatePrefix(transaction, context)
         if (!isPrefixFree(transaction, prefix, context = context)) {
             throw DirectoryVersionException("Directory prefix not free")
         }
-        ensurePrefixEmpty(transaction, prefix)
+        // Manual prefixes may register keys that were intentionally written before the directory.
+        if (prefixOverride == null || context.layout == DirectoryLayout.LEGACY_NATIVE) {
+            ensurePrefixEmpty(transaction, prefix)
+        }
 
         val nodeSubspace = nodeWithPrefix(prefix, context)
         val parentSubdir = parentNode.get(SUB_DIR_KEY)
@@ -218,13 +240,15 @@ internal object DirectoryStore {
 
     private suspend fun route(readTransaction: ReadTransaction, path: List<String>, context: DirectoryContext, includeLast: Boolean): Pair<DirectoryContext, List<String>>? {
         val count = if (includeLast) path.size else path.size - 1
-        for (size in 1..count) {
-            val node = find(readTransaction, path.take(size), context)
+        var node = Node(subspace = rootNode(context), path = emptyList(), exists = true)
+        for (index in 0 until count) {
+            node = findChild(readTransaction, checkNotNull(node.subspace), path, index, context)
             if (!node.exists) return null
             if (node.layer.contentEquals(PARTITION_LAYER)) {
-                validatePartitionLayout(readTransaction, dataPrefix(node.subspace!!, context), context, path.take(size))
+                val prefix = dataPrefix(checkNotNull(node.subspace), context)
+                validatePartitionLayout(readTransaction, prefix, context, node.path)
                 if (context.layout == DirectoryLayout.LEGACY_NATIVE_FLAT_PARTITIONS) continue
-                return context.partition(dataPrefix(node.subspace!!, context), path.take(size)) to path.drop(size)
+                return context.partition(prefix, node.path) to path.drop(index + 1)
             }
         }
         return null
@@ -232,22 +256,24 @@ internal object DirectoryStore {
 
     private suspend fun find(readTransaction: ReadTransaction, path: List<String>, context: DirectoryContext): Node {
         var node = Node(subspace = rootNode(context), path = emptyList(), exists = true)
-        var index = 0
-        while (index < path.size) {
-            val subdir = node.subspace!!.get(SUB_DIR_KEY)
-            val childKey = subdir.pack(path[index])
-            val childPrefix = readTransaction.get(childKey).await()
-            val currentPath = path.subList(0, index + 1)
-            if (childPrefix == null) {
-                return Node(subspace = null, path = currentPath, exists = false)
-            }
-            val childNode = nodeWithPrefix(childPrefix, context)
-            val loaded = loadMetadata(readTransaction, childNode, currentPath)
-            if (!loaded.exists) return loaded
-            node = loaded
-            index++
+        for (index in path.indices) {
+            node = findChild(readTransaction, checkNotNull(node.subspace), path, index, context)
+            if (!node.exists) return node
         }
         return node
+    }
+
+    private suspend fun findChild(
+        readTransaction: ReadTransaction,
+        parent: Subspace,
+        path: List<String>,
+        index: Int,
+        context: DirectoryContext,
+    ): Node {
+        val childKey = parent.get(SUB_DIR_KEY).pack(path[index])
+        val currentPath = path.subList(0, index + 1)
+        val prefix = readTransaction.get(childKey).await() ?: return Node(subspace = null, path = currentPath, exists = false)
+        return loadMetadata(readTransaction, nodeWithPrefix(prefix, context), currentPath)
     }
 
     private suspend fun loadMetadata(readTransaction: ReadTransaction, subspace: Subspace, path: List<String>): Node {
@@ -269,15 +295,24 @@ internal object DirectoryStore {
         return Node(subspace, path, byteArrayOf(), hasAnyMetadata)
     }
 
-    private suspend fun removeRecursive(transaction: Transaction, nodeSubspace: Subspace, context: DirectoryContext, path: List<String>) {
+    private suspend fun collectRemovalRanges(
+        transaction: ReadTransaction,
+        nodeSubspace: Subspace,
+        context: DirectoryContext,
+        path: List<String>,
+        ranges: MutableList<Range>,
+    ) {
         val layer = transaction.get(nodeSubspace.pack(LAYER_KEY)).await()
         if (layer != null && layer.contentEquals(PARTITION_LAYER)) {
             validatePartitionLayout(transaction, dataPrefix(nodeSubspace, context), context, path)
             val nested = context.partition(dataPrefix(nodeSubspace, context), emptyList())
             val nestedSubdir = rootNode(nested).get(SUB_DIR_KEY)
             val children = transaction.collectRange(nestedSubdir.range().begin, nestedSubdir.range().end, 0, false).await()
-            for (child in children.values) removeRecursive(transaction, nodeWithPrefix(child.value, nested), nested, path + nestedSubdir.unpack(child.key).getString(0))
-            transaction.clear(nested.nodeSubspace.range())
+            for (child in children.values) {
+                collectRemovalRanges(transaction, nodeWithPrefix(child.value, nested), nested,
+                    path + nestedSubdir.unpack(child.key).getString(0), ranges)
+            }
+            ranges += nested.nodeSubspace.range()
         }
         val subdir = nodeSubspace.get(SUB_DIR_KEY)
         val range = subdir.range()
@@ -285,65 +320,46 @@ internal object DirectoryStore {
         for (kv in children.values) {
             val childPrefix = kv.value
             val childNode = nodeWithPrefix(childPrefix, context)
-            removeRecursive(transaction, childNode, context, path + subdir.unpack(kv.key).getString(0))
+            collectRemovalRanges(transaction, childNode, context, path + subdir.unpack(kv.key).getString(0), ranges)
         }
 
         val prefix = dataPrefix(nodeSubspace, context)
-        transaction.clear(Range(prefix, prefix.nextKey()))
-        transaction.clear(nodeSubspace.range())
+        ranges += Range(prefix, prefix.nextKey())
+        ranges += nodeSubspace.range()
     }
 
-    private fun removeFromParent(transaction: Transaction, path: List<String>, context: DirectoryContext) {
-        val parentPath = path.dropLast(1)
-        val parentNode = if (parentPath.isEmpty()) {
-            rootNode(context)
-        } else {
-            nodeWithPrefix(findPrefixFromPath(transaction, parentPath, context) ?: return, context)
-        }
-        val subdir = parentNode.get(SUB_DIR_KEY)
-        transaction.clear(subdir.pack(path.last()))
+    private suspend fun parentPointer(transaction: ReadTransaction, path: List<String>, context: DirectoryContext): ByteArray {
+        val parent = find(transaction, path.dropLast(1), context)
+        return checkNotNull(parent.subspace).get(SUB_DIR_KEY).pack(path.last())
     }
-
-    private fun findPrefixFromPath(readTransaction: Transaction, path: List<String>, context: DirectoryContext): ByteArray? {
-        var node = rootNode(context)
-        for (segment in path) {
-            val subdir = node.get(SUB_DIR_KEY)
-            val childKey = subdir.pack(segment)
-            val childPrefix = runBlockingGet(readTransaction, childKey) ?: return null
-            node = nodeWithPrefix(childPrefix, context)
-        }
-        return dataPrefix(node, context)
-    }
-
-    private fun runBlockingGet(transaction: Transaction, key: ByteArray): ByteArray? =
-        transaction.get(key).awaitBlocking()
 
     private fun dataPrefix(nodeSubspace: Subspace, context: DirectoryContext): ByteArray =
         context.nodeSubspace.unpack(nodeSubspace.getKey()).getBytes(0)
 
-    private fun validateLayer(stored: ByteArray, requested: ByteArray, path: List<String>) {
+    private fun validateLayer(stored: ByteArray, requested: ByteArray, path: List<String>, context: DirectoryContext) {
         if (requested.isEmpty()) return
         if (!stored.contentEquals(requested)) {
-            throw MismatchedLayerException(path, stored, requested)
+            throw MismatchedLayerException(context.pathPrefix + path, stored, requested)
         }
     }
 
     private suspend fun verifyVersion(readTransaction: ReadTransaction, writeAccess: Boolean, context: DirectoryContext) {
-        val key = rootNode(context).pack(VERSION_KEY)
-        val stored = readTransaction.get(key).await()
-        if (stored == null) {
-            if (writeAccess) {
-                if (readTransaction !is Transaction) {
-                    throw DirectoryVersionException("Directory layer not initialized")
-                }
-                readTransaction.set(key, VERSION_BYTES)
-            }
-            return
+        val missingVersionKey = checkVersion(readTransaction, writeAccess, context)
+        if (writeAccess && missingVersionKey != null) {
+            if (readTransaction !is Transaction) throw DirectoryVersionException("Directory layer not initialized")
+            readTransaction.set(missingVersionKey, VERSION_BYTES)
         }
+    }
+
+    /** A missing version can be written once the caller validates its mutation. */
+    private suspend fun checkVersion(readTransaction: ReadTransaction, writeAccess: Boolean, context: DirectoryContext): ByteArray? {
+        val key = rootNode(context).pack(VERSION_KEY)
+        val stored = readTransaction.get(key).await() ?: return key
         if (stored.size < VERSION_BYTES.size) throw DirectoryVersionException("Truncated directory layer version")
         fun component(offset: Int): Int = (0 until 4).fold(0) { value, index -> value or ((stored[offset + index].toInt() and 255) shl (index * 8)) }
         if (component(0) > 1) throw DirectoryVersionException("Directory layer major version is not supported")
         if (writeAccess && component(4) > 0) throw DirectoryVersionException("Directory layer minor version is read-only")
+        return null
     }
 
     private suspend fun ensurePrefixEmpty(transaction: Transaction, prefix: ByteArray) {

@@ -21,21 +21,25 @@ class PrefixMigration(source: Subspace, destination: Subspace) {
     }
     class Batch internal constructor(internal val owner: PrefixMigration, internal val rows: List<KeyValue>) {
         val keyCount: Int get() = rows.size
+        /** Size of the source entries. The inspection budget also accounts for destination keys. */
         val byteCount: Long get() = rows.sumOf { it.key.size.toLong() + it.value.size }
         /** Copies for review; mutating them cannot change the pending migration. */
         fun entries(): List<KeyValue> = rows.map { KeyValue(it.key.copyOf(), it.value.copyOf()) }
     }
     suspend fun inspect(transaction: ReadTransaction, keyLimit: Int = 100, byteLimit: Int = 1_000_000): Batch {
         require(keyLimit in 1..1000 && byteLimit in 1..4_000_000)
-        val iterator = transaction.getRange(Range.startsWith(source).begin, Range.startsWith(source).end, keyLimit).iterator()
+        val iterator = transaction.getRange(Range.startsWith(source), keyLimit).iterator()
         val rows = mutableListOf<KeyValue>()
         var bytes = 0L
         try {
             while (iterator.onHasNext().await()) {
                 val row = iterator.next()
-                val cost = row.key.size.toLong() + row.value.size + destination.size
-                require(cost <= byteLimit) { "Single key exceeds migration byte limit" }
-                if (bytes + cost > byteLimit) break
+                val targetKeySize = destination.size.toLong() + row.key.size - source.size
+                val cost = row.key.size + row.value.size + targetKeySize
+                if (bytes + cost > byteLimit) {
+                    require(rows.isNotEmpty()) { "Single key exceeds migration byte limit" }
+                    break
+                }
                 rows += KeyValue(row.key.copyOf(), row.value.copyOf())
                 bytes += cost
             }

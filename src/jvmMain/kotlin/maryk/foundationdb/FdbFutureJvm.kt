@@ -63,7 +63,12 @@ internal class CompletableFdbFuture<T>(
         get() = delegate.isDone
 
     override val isCancelled: Boolean
-        get() = delegate.isCancelled
+        get() {
+            if (delegate.isCancelled) return true
+            if (!delegate.isCompletedExceptionally) return false
+            // Java dependent stages wrap upstream cancellation in CompletionException.
+            return runCatching { delegate.join() }.exceptionOrNull()?.unwrapCompletionException() is CancellationException
+        }
 }
 
 /** A single callback fans out to removable waiters; cancellation never leaves a waiter behind. */
@@ -205,15 +210,14 @@ internal fun <T> FdbFuture<T>.asCompletableFuture(): CompletableFuture<T> = when
         val future = CompletableFuture<T>()
         val job = futureScope.launch {
             try {
-                future.complete(this@asCompletableFuture.await())
+                future.complete(this@asCompletableFuture.awaitObserved())
             } catch (t: Throwable) {
                 future.completeExceptionally(t)
             }
         }
         future.whenComplete { _, _ ->
             if (future.isCancelled) {
-                this@asCompletableFuture.cancel()
-                job.cancel()
+                try { this@asCompletableFuture.cancel() } finally { job.cancel() }
             }
         }
         future

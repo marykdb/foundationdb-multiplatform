@@ -2,10 +2,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
-PID_FILE="$ROOT_DIR/build/testdatastore/fdbserver.pid"
-DATA_DIR="$ROOT_DIR/build/testdatastore/data"
-LOG_DIR="$ROOT_DIR/build/testdatastore/logs"
+source "$SCRIPT_DIR/test-fdb-state.sh"
 
 # Control cleanup behavior after stopping the server:
 #   FDB_CLEAN_MODE=data  (default) removes only the data directory
@@ -15,37 +12,41 @@ FDB_CLEAN_MODE="${FDB_CLEAN_MODE:-data}"
 
 if [[ -f "$PID_FILE" ]]; then
   PID="$(cat "$PID_FILE")"
-  if kill -0 "$PID" 2>/dev/null; then
+  if is_running_pid "$PID"; then
+    if ! is_test_server "$PID"; then
+      echo "PID $PID does not identify this checkout's FoundationDB test server." >&2
+      exit 1
+    fi
     kill "$PID" || true
     # Give it a moment to shut down
     for i in {1..20}; do
-      if kill -0 "$PID" 2>/dev/null; then
+      if is_test_server "$PID"; then
         sleep 0.2
       else
         break
       fi
     done
+    if is_test_server "$PID"; then
+      echo "FoundationDB test server did not stop (PID $PID)." >&2
+      exit 1
+    fi
   fi
   rm -f "$PID_FILE"
   echo "Stopped fdbserver (PID $PID)"
 else
   echo "No PID file; fdbserver not running?"
 fi
+rm -f "$SERVER_VERSION_FILE"
 
 # Cleanup data/logs to remove the whole database content
 case "$FDB_CLEAN_MODE" in
-  data)
+  data|all)
     if [[ -d "$DATA_DIR" ]]; then
       rm -rf "$DATA_DIR"
       echo "Removed data directory: $DATA_DIR"
     fi
-    ;;
-  all)
-    if [[ -d "$DATA_DIR" ]]; then
-      rm -rf "$DATA_DIR"
-      echo "Removed data directory: $DATA_DIR"
-    fi
-    if [[ -d "$LOG_DIR" ]]; then
+    rm -f "$CLUSTER_FILE"
+    if [[ "$FDB_CLEAN_MODE" == all && -d "$LOG_DIR" ]]; then
       rm -rf "$LOG_DIR"
       echo "Removed log directory: $LOG_DIR"
     fi

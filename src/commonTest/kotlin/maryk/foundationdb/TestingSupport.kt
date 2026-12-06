@@ -11,14 +11,8 @@ internal class FoundationDbTestHarness {
     val namespace: String = "maryk-kmp-${Uuid.random()}"
     private val namespaceBytes = namespace.encodeToByteArray()
 
-    val database: Database
-
-    init {
-        if (!FDB.isAPIVersionSelected()) {
-            FDB.selectAPIVersion(ApiVersion.LATEST)
-        }
-        database = FDB.instance().open()
-    }
+    private var activeDatabase: Database? = null
+    val database: Database get() = checkNotNull(activeDatabase) { "Use the database inside runAndReset" }
 
     fun key(vararg segments: String): ByteArray =
         keyString(*segments).encodeToByteArray()
@@ -29,9 +23,10 @@ internal class FoundationDbTestHarness {
     fun prefixBytes(vararg segments: String): ByteArray =
         if (segments.isEmpty()) namespaceBytes else keyBytesForSegments(*segments)
 
-    suspend fun clearNamespace() {
+    private suspend fun clearNamespace() {
         database.runSuspend { txn ->
             txn.clear(Range.startsWith(namespaceBytes))
+            txn.clear(Range.startsWith(keyTuple().pack()))
             // Also clear any directory layer metadata under the namespace root in the default directory layer
             try {
                 DirectoryLayer.getDefault()
@@ -45,10 +40,21 @@ internal class FoundationDbTestHarness {
     }
 
     fun runAndReset(block: suspend FoundationDbTestHarness.() -> Unit) = runBlocking {
+        check(activeDatabase == null) { "This test harness is already in use" }
+        if (!FDB.isAPIVersionSelected()) {
+            FDB.selectAPIVersion(ApiVersion.LATEST)
+        }
+        val opened = FDB.instance().open()
+        activeDatabase = opened
         try {
             block()
         } finally {
-            clearNamespace()
+            try {
+                clearNamespace()
+            } finally {
+                activeDatabase = null
+                opened.close()
+            }
         }
     }
 
