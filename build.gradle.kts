@@ -17,7 +17,7 @@ import java.util.concurrent.Semaphore
 import javax.inject.Inject
 
 plugins {
-    kotlin("multiplatform") version "2.4.21"
+    kotlin("multiplatform") version "2.5.0"
     id("com.vanniktech.maven.publish") version "0.37.0"
     id("org.jetbrains.kotlinx.kover") version "0.9.11"
 }
@@ -215,11 +215,10 @@ kotlin {
     }
     jvmToolchain(17)
     val macosArm64Target = macosArm64()
-    val macosX64Target = macosX64()
     val linuxX64Target = linuxX64()
     val linuxArm64Target = linuxArm64()
 
-    val nativeTargets = listOf(macosArm64Target, macosX64Target, linuxX64Target, linuxArm64Target)
+    val nativeTargets = listOf(macosArm64Target, linuxX64Target, linuxArm64Target)
     val headersIncludeDirProvider = foundationDbHeadersIncludeDir.map { it.asFile }
     val hostLibDir = foundationDbDir.resolve("bin/lib").absolutePath
     val crossArmLibrary = providers.gradleProperty("foundationDbLinuxArm64LibraryDir").orNull

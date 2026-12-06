@@ -16,7 +16,9 @@ The repository currently tracks FoundationDB **7.3** and is meant for applicatio
 | Platform | Targets |
 | -------- | ------- |
 | JVM      | linux, macOS (Intel + Apple Silicon) |
-| Native   | `macosArm64`, `macosX64`, `linuxX64`, `linuxArm64` |
+| Native   | `macosArm64`, `linuxX64`, `linuxArm64` |
+
+Native artifacts built from this checkout require Kotlin 2.5.0 or later.
 
 > **Windows**: upstream FoundationDB no longer provides Windows client binaries, so the mingw target and the related
 > installers were intentionally not implemented. If Apple or another source resumes publishing Windows builds we can revisit this.
@@ -82,7 +84,7 @@ Additional examples live in `src/commonTest/kotlin/maryk/foundationdb` and mirro
 
 - `./gradlew jvmTest` – installs a local FoundationDB server (macOS/Linux), starts it, and runs the JVM tests.
   The test cluster file is generated at `build/testdatastore/fdb.cluster`.
-- `./gradlew macosArm64Test`, `macosX64Test`, `linuxX64Test` – build/link and run tests on the matching supported
+- `./gradlew macosArm64Test`, `linuxX64Test` – build/link and run tests on the matching supported
   compiler host. These tasks also install FoundationDB locally if needed.
 - Linux ARM64 tests are cross-compiled on a supported compiler host and executed directly on ARM64.
   See the [development checks](documentation/api-design.md#development-checks) and CI workflow.
