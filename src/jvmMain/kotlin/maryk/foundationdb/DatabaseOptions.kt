@@ -71,10 +71,6 @@ actual class DatabaseOptions internal constructor(
         delegate.setTransactionReportConflictingKeys()
     }
 
-    actual override fun setUseConfigDatabase() {
-        delegate.setUseConfigDatabase()
-    }
-
     actual override fun setTestCausalReadRisky(value: Long) {
         delegate.setTestCausalReadRisky(value)
     }

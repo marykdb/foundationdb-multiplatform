@@ -74,7 +74,6 @@ class OptionsHelperTest {
             transactionBypassUnreadable()
             transactionUsedDuringCommitProtectionDisable()
             transactionReportConflictingKeys()
-            useConfigDatabase()
             testCausalReadRisky(8)
         }
         assertEquals(RecordingDatabaseSinkAll.expected.sorted(), sink.seen.sorted())

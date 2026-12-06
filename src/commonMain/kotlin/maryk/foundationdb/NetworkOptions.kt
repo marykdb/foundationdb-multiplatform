@@ -13,6 +13,8 @@ expect class NetworkOptions {
     fun setTraceShareAmongClientThreads()
     fun setTraceInitializeOnSetup()
     fun setTracePartialFileSuffix(suffix: String)
+    /** Overrides the IP address recorded in client traces. Accepts an IPv4 or IPv6 address. */
+    fun setTraceIp(address: String)
     fun setKnob(knob: String)
     fun setTLSCertBytes(bytes: ByteArray)
     fun setTLSCertPath(path: String)

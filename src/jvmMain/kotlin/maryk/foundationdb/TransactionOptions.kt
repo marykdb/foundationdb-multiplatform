@@ -49,6 +49,7 @@ actual class TransactionOptions internal constructor(
     actual override fun setExpensiveClearCostEstimationEnable() = delegate.setExpensiveClearCostEstimationEnable()
     actual override fun setBypassUnreadable() = delegate.setBypassUnreadable()
     actual override fun setUseGrvCache() = delegate.setUseGrvCache()
+    actual override fun setMaxGrvQueueDelay(milliseconds: Long) = delegate.setMaxGrvQueueDelay(milliseconds)
     actual override fun setAuthorizationToken(value: String) = delegate.setAuthorizationToken(value)
     actual override fun setEnableReplicaConsistencyCheck() = delegate.setEnableReplicaConsistencyCheck()
     actual override fun setConsistencyCheckRequiredReplicas(value: Long) = delegate.setConsistencyCheckRequiredReplicas(value)

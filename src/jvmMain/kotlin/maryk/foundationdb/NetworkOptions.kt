@@ -47,6 +47,10 @@ actual class NetworkOptions internal constructor(
         delegate.setTracePartialFileSuffix(suffix)
     }
 
+    actual fun setTraceIp(address: String) {
+        delegate.setTraceIp(address)
+    }
+
     actual fun setKnob(knob: String) {
         delegate.setKnob(knob)
     }

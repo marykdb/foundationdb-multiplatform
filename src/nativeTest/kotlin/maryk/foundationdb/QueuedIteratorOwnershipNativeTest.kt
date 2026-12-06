@@ -27,8 +27,8 @@ class QueuedIteratorOwnershipNativeTest {
         resetNativeFutureScope(dispatcher)
         var closes = 0
         try {
-            val futures = List(6) { mode ->
-                if (mode == 5) {
+            val futures = List(5) { mode ->
+                if (mode == 4) {
                     val source = object : AsyncIterator<Int> {
                         override fun hasNext() = true
                         override fun onHasNext() = completedFdbFuture(true)
@@ -36,15 +36,6 @@ class QueuedIteratorOwnershipNativeTest {
                         override fun cancel() {}
                     }
                     return@List ownedCloseableIterator(source) { closes++ }.onHasNext()
-                }
-                if (mode == 4) {
-                    val tenantSource = object : AsyncIterator<KeyValue> {
-                        override fun hasNext() = true
-                        override fun onHasNext() = completedFdbFuture(true)
-                        override suspend fun next(): KeyValue = error("Unused")
-                        override fun cancel() {}
-                    }
-                    return@List TenantListingIterator(tenantSource) { closes++ }.onHasNext()
                 }
                 val source = closeableAsyncIterator(listOf(1, 2)) { closes++ }
                 when (mode) {
@@ -60,7 +51,7 @@ class QueuedIteratorOwnershipNativeTest {
                 assertTrue(future.isDone)
                 try { future.awaitObserved() } catch (_: CancellationException) { }
             }
-            assertEquals(6, closes)
+            assertEquals(5, closes)
         } finally {
             resetNativeFutureScope()
             dispatcher.drain()

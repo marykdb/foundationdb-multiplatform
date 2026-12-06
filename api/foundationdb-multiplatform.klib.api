@@ -6,10 +6,6 @@
 // - Show declarations: true
 
 // Library unique name: <io.maryk.foundationdb:foundationdb-multiplatform>
-open annotation class maryk.foundationdb/ExperimentalBlobGranules : kotlin/Annotation { // maryk.foundationdb/ExperimentalBlobGranules|null[0]
-    constructor <init>() // maryk.foundationdb/ExperimentalBlobGranules.<init>|<init>(){}[0]
-}
-
 final enum class maryk.foundationdb.directory/DirectoryLayout : kotlin/Enum<maryk.foundationdb.directory/DirectoryLayout> { // maryk.foundationdb.directory/DirectoryLayout|null[0]
     enum entry JAVA_CANONICAL // maryk.foundationdb.directory/DirectoryLayout.JAVA_CANONICAL|null[0]
     enum entry LEGACY_NATIVE // maryk.foundationdb.directory/DirectoryLayout.LEGACY_NATIVE|null[0]
@@ -191,7 +187,6 @@ abstract interface maryk.foundationdb/DatabaseOptionSink { // maryk.foundationdb
     abstract fun setTransactionSizeLimit(kotlin/Long) // maryk.foundationdb/DatabaseOptionSink.setTransactionSizeLimit|setTransactionSizeLimit(kotlin.Long){}[0]
     abstract fun setTransactionTimeout(kotlin/Long) // maryk.foundationdb/DatabaseOptionSink.setTransactionTimeout|setTransactionTimeout(kotlin.Long){}[0]
     abstract fun setTransactionUsedDuringCommitProtectionDisable() // maryk.foundationdb/DatabaseOptionSink.setTransactionUsedDuringCommitProtectionDisable|setTransactionUsedDuringCommitProtectionDisable(){}[0]
-    abstract fun setUseConfigDatabase() // maryk.foundationdb/DatabaseOptionSink.setUseConfigDatabase|setUseConfigDatabase(){}[0]
     open fun setTransactionIncludePortInAddress() // maryk.foundationdb/DatabaseOptionSink.setTransactionIncludePortInAddress|setTransactionIncludePortInAddress(){}[0]
 }
 
@@ -272,6 +267,7 @@ abstract interface maryk.foundationdb/TransactionOptionSink { // maryk.foundatio
     open fun setConsistencyCheckRequiredReplicas(kotlin/Long) // maryk.foundationdb/TransactionOptionSink.setConsistencyCheckRequiredReplicas|setConsistencyCheckRequiredReplicas(kotlin.Long){}[0]
     open fun setDurabilityDevNullIsWebScale() // maryk.foundationdb/TransactionOptionSink.setDurabilityDevNullIsWebScale|setDurabilityDevNullIsWebScale(){}[0]
     open fun setEnableReplicaConsistencyCheck() // maryk.foundationdb/TransactionOptionSink.setEnableReplicaConsistencyCheck|setEnableReplicaConsistencyCheck(){}[0]
+    open fun setMaxGrvQueueDelay(kotlin/Long) // maryk.foundationdb/TransactionOptionSink.setMaxGrvQueueDelay|setMaxGrvQueueDelay(kotlin.Long){}[0]
     open fun setReadAheadDisable() // maryk.foundationdb/TransactionOptionSink.setReadAheadDisable|setReadAheadDisable(){}[0]
     open fun setTransactionLoggingEnable(kotlin/String) // maryk.foundationdb/TransactionOptionSink.setTransactionLoggingEnable|setTransactionLoggingEnable(kotlin.String){}[0]
 }
@@ -450,10 +446,6 @@ sealed interface maryk.foundationdb.options/DatabaseOption { // maryk.foundation
     final object TransactionUsedDuringCommitProtectionDisable : maryk.foundationdb.options/DatabaseOption { // maryk.foundationdb.options/DatabaseOption.TransactionUsedDuringCommitProtectionDisable|null[0]
         final fun applyTo(maryk.foundationdb/DatabaseOptionSink) // maryk.foundationdb.options/DatabaseOption.TransactionUsedDuringCommitProtectionDisable.applyTo|applyTo(maryk.foundationdb.DatabaseOptionSink){}[0]
     }
-
-    final object UseConfigDatabase : maryk.foundationdb.options/DatabaseOption { // maryk.foundationdb.options/DatabaseOption.UseConfigDatabase|null[0]
-        final fun applyTo(maryk.foundationdb/DatabaseOptionSink) // maryk.foundationdb.options/DatabaseOption.UseConfigDatabase.applyTo|applyTo(maryk.foundationdb.DatabaseOptionSink){}[0]
-    }
 }
 
 sealed interface maryk.foundationdb.options/TransactionOption { // maryk.foundationdb.options/TransactionOption|null[0]
@@ -527,6 +519,20 @@ sealed interface maryk.foundationdb.options/TransactionOption { // maryk.foundat
         final fun equals(kotlin/Any?): kotlin/Boolean // maryk.foundationdb.options/TransactionOption.DebugTransactionIdentifier.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // maryk.foundationdb.options/TransactionOption.DebugTransactionIdentifier.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // maryk.foundationdb.options/TransactionOption.DebugTransactionIdentifier.toString|toString(){}[0]
+    }
+
+    final class MaxGrvQueueDelay : maryk.foundationdb.options/TransactionOption { // maryk.foundationdb.options/TransactionOption.MaxGrvQueueDelay|null[0]
+        constructor <init>(kotlin/Long) // maryk.foundationdb.options/TransactionOption.MaxGrvQueueDelay.<init>|<init>(kotlin.Long){}[0]
+
+        final val milliseconds // maryk.foundationdb.options/TransactionOption.MaxGrvQueueDelay.milliseconds|{}milliseconds[0]
+            final fun <get-milliseconds>(): kotlin/Long // maryk.foundationdb.options/TransactionOption.MaxGrvQueueDelay.milliseconds.<get-milliseconds>|<get-milliseconds>(){}[0]
+
+        final fun applyTo(maryk.foundationdb/TransactionOptionSink) // maryk.foundationdb.options/TransactionOption.MaxGrvQueueDelay.applyTo|applyTo(maryk.foundationdb.TransactionOptionSink){}[0]
+        final fun component1(): kotlin/Long // maryk.foundationdb.options/TransactionOption.MaxGrvQueueDelay.component1|component1(){}[0]
+        final fun copy(kotlin/Long = ...): maryk.foundationdb.options/TransactionOption.MaxGrvQueueDelay // maryk.foundationdb.options/TransactionOption.MaxGrvQueueDelay.copy|copy(kotlin.Long){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // maryk.foundationdb.options/TransactionOption.MaxGrvQueueDelay.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // maryk.foundationdb.options/TransactionOption.MaxGrvQueueDelay.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // maryk.foundationdb.options/TransactionOption.MaxGrvQueueDelay.toString|toString(){}[0]
     }
 
     final class MaxRetryDelay : maryk.foundationdb.options/TransactionOption { // maryk.foundationdb.options/TransactionOption.MaxRetryDelay|null[0]
@@ -940,7 +946,6 @@ final class maryk.foundationdb.options/DatabaseOptionBuilder { // maryk.foundati
     final fun transactionSizeLimit(kotlin/Long) // maryk.foundationdb.options/DatabaseOptionBuilder.transactionSizeLimit|transactionSizeLimit(kotlin.Long){}[0]
     final fun transactionTimeout(kotlin/Long) // maryk.foundationdb.options/DatabaseOptionBuilder.transactionTimeout|transactionTimeout(kotlin.Long){}[0]
     final fun transactionUsedDuringCommitProtectionDisable() // maryk.foundationdb.options/DatabaseOptionBuilder.transactionUsedDuringCommitProtectionDisable|transactionUsedDuringCommitProtectionDisable(){}[0]
-    final fun useConfigDatabase() // maryk.foundationdb.options/DatabaseOptionBuilder.useConfigDatabase|useConfigDatabase(){}[0]
 }
 
 final class maryk.foundationdb.options/TransactionOptionBuilder { // maryk.foundationdb.options/TransactionOptionBuilder|null[0]
@@ -967,6 +972,7 @@ final class maryk.foundationdb.options/TransactionOptionBuilder { // maryk.found
     final fun initializeNewDatabase() // maryk.foundationdb.options/TransactionOptionBuilder.initializeNewDatabase|initializeNewDatabase(){}[0]
     final fun lockAware() // maryk.foundationdb.options/TransactionOptionBuilder.lockAware|lockAware(){}[0]
     final fun logTransaction() // maryk.foundationdb.options/TransactionOptionBuilder.logTransaction|logTransaction(){}[0]
+    final fun maxGrvQueueDelay(kotlin/Long) // maryk.foundationdb.options/TransactionOptionBuilder.maxGrvQueueDelay|maxGrvQueueDelay(kotlin.Long){}[0]
     final fun maxRetryDelay(kotlin/Long) // maryk.foundationdb.options/TransactionOptionBuilder.maxRetryDelay|maxRetryDelay(kotlin.Long){}[0]
     final fun nextWriteNoWriteConflictRange() // maryk.foundationdb.options/TransactionOptionBuilder.nextWriteNoWriteConflictRange|nextWriteNoWriteConflictRange(){}[0]
     final fun priorityBatch() // maryk.foundationdb.options/TransactionOptionBuilder.priorityBatch|priorityBatch(){}[0]
@@ -1120,32 +1126,12 @@ final class maryk.foundationdb/Database : kotlin/AutoCloseable, maryk.foundation
     final fun <#A1: kotlin/Any?> readAsync(kotlin/Function1<maryk.foundationdb/ReadTransaction, maryk.foundationdb/FdbFuture<#A1>>): maryk.foundationdb/FdbFuture<#A1> // maryk.foundationdb/Database.readAsync|readAsync(kotlin.Function1<maryk.foundationdb.ReadTransaction,maryk.foundationdb.FdbFuture<0:0>>){0§<kotlin.Any?>}[0]
     final fun <#A1: kotlin/Any?> run(kotlin/Function1<maryk.foundationdb/Transaction, #A1>): #A1 // maryk.foundationdb/Database.run|run(kotlin.Function1<maryk.foundationdb.Transaction,0:0>){0§<kotlin.Any?>}[0]
     final fun <#A1: kotlin/Any?> runAsync(kotlin/Function1<maryk.foundationdb/Transaction, maryk.foundationdb/FdbFuture<#A1>>): maryk.foundationdb/FdbFuture<#A1> // maryk.foundationdb/Database.runAsync|runAsync(kotlin.Function1<maryk.foundationdb.Transaction,maryk.foundationdb.FdbFuture<0:0>>){0§<kotlin.Any?>}[0]
-    final fun blobbifyRange(kotlin/ByteArray, kotlin/ByteArray): maryk.foundationdb/FdbFuture<kotlin/Boolean> // maryk.foundationdb/Database.blobbifyRange|blobbifyRange(kotlin.ByteArray;kotlin.ByteArray){}[0]
-    final fun blobbifyRange(maryk.foundationdb/Range): maryk.foundationdb/FdbFuture<kotlin/Boolean> // maryk.foundationdb/Database.blobbifyRange|blobbifyRange(maryk.foundationdb.Range){}[0]
-    final fun blobbifyRangeBlocking(kotlin/ByteArray, kotlin/ByteArray): maryk.foundationdb/FdbFuture<kotlin/Boolean> // maryk.foundationdb/Database.blobbifyRangeBlocking|blobbifyRangeBlocking(kotlin.ByteArray;kotlin.ByteArray){}[0]
-    final fun blobbifyRangeBlocking(maryk.foundationdb/Range): maryk.foundationdb/FdbFuture<kotlin/Boolean> // maryk.foundationdb/Database.blobbifyRangeBlocking|blobbifyRangeBlocking(maryk.foundationdb.Range){}[0]
     final fun close() // maryk.foundationdb/Database.close|close(){}[0]
     final fun createTransaction(): maryk.foundationdb/Transaction // maryk.foundationdb/Database.createTransaction|createTransaction(){}[0]
     final fun createTransaction(maryk.foundationdb/EventKeeper): maryk.foundationdb/Transaction // maryk.foundationdb/Database.createTransaction|createTransaction(maryk.foundationdb.EventKeeper){}[0]
-    final fun flushBlobRange(kotlin/ByteArray, kotlin/ByteArray, kotlin/Boolean): maryk.foundationdb/FdbFuture<kotlin/Boolean> // maryk.foundationdb/Database.flushBlobRange|flushBlobRange(kotlin.ByteArray;kotlin.ByteArray;kotlin.Boolean){}[0]
-    final fun flushBlobRange(kotlin/ByteArray, kotlin/ByteArray, kotlin/Boolean, kotlin/Long): maryk.foundationdb/FdbFuture<kotlin/Boolean> // maryk.foundationdb/Database.flushBlobRange|flushBlobRange(kotlin.ByteArray;kotlin.ByteArray;kotlin.Boolean;kotlin.Long){}[0]
-    final fun flushBlobRange(maryk.foundationdb/Range, kotlin/Boolean = ..., kotlin/Long = ...): maryk.foundationdb/FdbFuture<kotlin/Boolean> // maryk.foundationdb/Database.flushBlobRange|flushBlobRange(maryk.foundationdb.Range;kotlin.Boolean;kotlin.Long){}[0]
     final fun getClientStatus(): maryk.foundationdb/FdbFuture<kotlin/ByteArray> // maryk.foundationdb/Database.getClientStatus|getClientStatus(){}[0]
     final fun getMainThreadBusyness(): kotlin/Double // maryk.foundationdb/Database.getMainThreadBusyness|getMainThreadBusyness(){}[0]
-    final fun listBlobbifiedRanges(kotlin/ByteArray, kotlin/ByteArray, kotlin/Int): maryk.foundationdb/FdbFuture<kotlin.collections/List<maryk.foundationdb/Range>> // maryk.foundationdb/Database.listBlobbifiedRanges|listBlobbifiedRanges(kotlin.ByteArray;kotlin.ByteArray;kotlin.Int){}[0]
-    final fun listBlobbifiedRanges(maryk.foundationdb/Range, kotlin/Int): maryk.foundationdb/FdbFuture<kotlin.collections/List<maryk.foundationdb/Range>> // maryk.foundationdb/Database.listBlobbifiedRanges|listBlobbifiedRanges(maryk.foundationdb.Range;kotlin.Int){}[0]
-    final fun openTenant(kotlin/ByteArray): maryk.foundationdb/Tenant // maryk.foundationdb/Database.openTenant|openTenant(kotlin.ByteArray){}[0]
-    final fun openTenant(maryk.foundationdb.tuple/Tuple): maryk.foundationdb/Tenant // maryk.foundationdb/Database.openTenant|openTenant(maryk.foundationdb.tuple.Tuple){}[0]
     final fun options(): maryk.foundationdb/DatabaseOptions // maryk.foundationdb/Database.options|options(){}[0]
-    final fun purgeBlobGranules(kotlin/ByteArray, kotlin/ByteArray, kotlin/Boolean): maryk.foundationdb/FdbFuture<kotlin/ByteArray> // maryk.foundationdb/Database.purgeBlobGranules|purgeBlobGranules(kotlin.ByteArray;kotlin.ByteArray;kotlin.Boolean){}[0]
-    final fun purgeBlobGranules(kotlin/ByteArray, kotlin/ByteArray, kotlin/Long, kotlin/Boolean): maryk.foundationdb/FdbFuture<kotlin/ByteArray> // maryk.foundationdb/Database.purgeBlobGranules|purgeBlobGranules(kotlin.ByteArray;kotlin.ByteArray;kotlin.Long;kotlin.Boolean){}[0]
-    final fun purgeBlobGranules(maryk.foundationdb/Range, kotlin/Long = ..., kotlin/Boolean = ...): maryk.foundationdb/FdbFuture<kotlin/ByteArray> // maryk.foundationdb/Database.purgeBlobGranules|purgeBlobGranules(maryk.foundationdb.Range;kotlin.Long;kotlin.Boolean){}[0]
-    final fun unblobbifyRange(kotlin/ByteArray, kotlin/ByteArray): maryk.foundationdb/FdbFuture<kotlin/Boolean> // maryk.foundationdb/Database.unblobbifyRange|unblobbifyRange(kotlin.ByteArray;kotlin.ByteArray){}[0]
-    final fun unblobbifyRange(maryk.foundationdb/Range): maryk.foundationdb/FdbFuture<kotlin/Boolean> // maryk.foundationdb/Database.unblobbifyRange|unblobbifyRange(maryk.foundationdb.Range){}[0]
-    final fun verifyBlobRange(kotlin/ByteArray, kotlin/ByteArray): maryk.foundationdb/FdbFuture<kotlin/Long> // maryk.foundationdb/Database.verifyBlobRange|verifyBlobRange(kotlin.ByteArray;kotlin.ByteArray){}[0]
-    final fun verifyBlobRange(kotlin/ByteArray, kotlin/ByteArray, kotlin/Long): maryk.foundationdb/FdbFuture<kotlin/Long> // maryk.foundationdb/Database.verifyBlobRange|verifyBlobRange(kotlin.ByteArray;kotlin.ByteArray;kotlin.Long){}[0]
-    final fun verifyBlobRange(maryk.foundationdb/Range, kotlin/Long = ...): maryk.foundationdb/FdbFuture<kotlin/Long> // maryk.foundationdb/Database.verifyBlobRange|verifyBlobRange(maryk.foundationdb.Range;kotlin.Long){}[0]
-    final fun waitPurgeGranulesComplete(kotlin/ByteArray): maryk.foundationdb/FdbFuture<kotlin/Unit> // maryk.foundationdb/Database.waitPurgeGranulesComplete|waitPurgeGranulesComplete(kotlin.ByteArray){}[0]
 }
 
 final class maryk.foundationdb/DatabaseOptions : maryk.foundationdb/DatabaseOptionSink { // maryk.foundationdb/DatabaseOptions|null[0]
@@ -1170,7 +1156,6 @@ final class maryk.foundationdb/DatabaseOptions : maryk.foundationdb/DatabaseOpti
     final fun setTransactionSizeLimit(kotlin/Long) // maryk.foundationdb/DatabaseOptions.setTransactionSizeLimit|setTransactionSizeLimit(kotlin.Long){}[0]
     final fun setTransactionTimeout(kotlin/Long) // maryk.foundationdb/DatabaseOptions.setTransactionTimeout|setTransactionTimeout(kotlin.Long){}[0]
     final fun setTransactionUsedDuringCommitProtectionDisable() // maryk.foundationdb/DatabaseOptions.setTransactionUsedDuringCommitProtectionDisable|setTransactionUsedDuringCommitProtectionDisable(){}[0]
-    final fun setUseConfigDatabase() // maryk.foundationdb/DatabaseOptions.setUseConfigDatabase|setUseConfigDatabase(){}[0]
 }
 
 final class maryk.foundationdb/FDB { // maryk.foundationdb/FDB|null[0]
@@ -1309,6 +1294,7 @@ final class maryk.foundationdb/NetworkOptions { // maryk.foundationdb/NetworkOpt
     final fun setTraceFileIdentifier(kotlin/String) // maryk.foundationdb/NetworkOptions.setTraceFileIdentifier|setTraceFileIdentifier(kotlin.String){}[0]
     final fun setTraceFormat(kotlin/String) // maryk.foundationdb/NetworkOptions.setTraceFormat|setTraceFormat(kotlin.String){}[0]
     final fun setTraceInitializeOnSetup() // maryk.foundationdb/NetworkOptions.setTraceInitializeOnSetup|setTraceInitializeOnSetup(){}[0]
+    final fun setTraceIp(kotlin/String) // maryk.foundationdb/NetworkOptions.setTraceIp|setTraceIp(kotlin.String){}[0]
     final fun setTraceLogGroup(kotlin/String) // maryk.foundationdb/NetworkOptions.setTraceLogGroup|setTraceLogGroup(kotlin.String){}[0]
     final fun setTraceMaxLogsSize(kotlin/Long) // maryk.foundationdb/NetworkOptions.setTraceMaxLogsSize|setTraceMaxLogsSize(kotlin.Long){}[0]
     final fun setTracePartialFileSuffix(kotlin/String) // maryk.foundationdb/NetworkOptions.setTracePartialFileSuffix|setTracePartialFileSuffix(kotlin.String){}[0]
@@ -1374,35 +1360,6 @@ final class maryk.foundationdb/RangeResultSummary { // maryk.foundationdb/RangeR
     final fun toString(): kotlin/String // maryk.foundationdb/RangeResultSummary.toString|toString(){}[0]
 }
 
-final class maryk.foundationdb/Tenant : kotlin/AutoCloseable, maryk.foundationdb/TransactionContext { // maryk.foundationdb/Tenant|null[0]
-    final fun <#A1: kotlin/Any?> read(kotlin/Function1<maryk.foundationdb/ReadTransaction, #A1>): #A1 // maryk.foundationdb/Tenant.read|read(kotlin.Function1<maryk.foundationdb.ReadTransaction,0:0>){0§<kotlin.Any?>}[0]
-    final fun <#A1: kotlin/Any?> readAsync(kotlin/Function1<maryk.foundationdb/ReadTransaction, maryk.foundationdb/FdbFuture<#A1>>): maryk.foundationdb/FdbFuture<#A1> // maryk.foundationdb/Tenant.readAsync|readAsync(kotlin.Function1<maryk.foundationdb.ReadTransaction,maryk.foundationdb.FdbFuture<0:0>>){0§<kotlin.Any?>}[0]
-    final fun <#A1: kotlin/Any?> run(kotlin/Function1<maryk.foundationdb/Transaction, #A1>): #A1 // maryk.foundationdb/Tenant.run|run(kotlin.Function1<maryk.foundationdb.Transaction,0:0>){0§<kotlin.Any?>}[0]
-    final fun <#A1: kotlin/Any?> runAsync(kotlin/Function1<maryk.foundationdb/Transaction, maryk.foundationdb/FdbFuture<#A1>>): maryk.foundationdb/FdbFuture<#A1> // maryk.foundationdb/Tenant.runAsync|runAsync(kotlin.Function1<maryk.foundationdb.Transaction,maryk.foundationdb.FdbFuture<0:0>>){0§<kotlin.Any?>}[0]
-    final fun blobbifyRange(kotlin/ByteArray, kotlin/ByteArray): maryk.foundationdb/FdbFuture<kotlin/Boolean> // maryk.foundationdb/Tenant.blobbifyRange|blobbifyRange(kotlin.ByteArray;kotlin.ByteArray){}[0]
-    final fun blobbifyRange(maryk.foundationdb/Range): maryk.foundationdb/FdbFuture<kotlin/Boolean> // maryk.foundationdb/Tenant.blobbifyRange|blobbifyRange(maryk.foundationdb.Range){}[0]
-    final fun blobbifyRangeBlocking(kotlin/ByteArray, kotlin/ByteArray): maryk.foundationdb/FdbFuture<kotlin/Boolean> // maryk.foundationdb/Tenant.blobbifyRangeBlocking|blobbifyRangeBlocking(kotlin.ByteArray;kotlin.ByteArray){}[0]
-    final fun blobbifyRangeBlocking(maryk.foundationdb/Range): maryk.foundationdb/FdbFuture<kotlin/Boolean> // maryk.foundationdb/Tenant.blobbifyRangeBlocking|blobbifyRangeBlocking(maryk.foundationdb.Range){}[0]
-    final fun close() // maryk.foundationdb/Tenant.close|close(){}[0]
-    final fun createTransaction(): maryk.foundationdb/Transaction // maryk.foundationdb/Tenant.createTransaction|createTransaction(){}[0]
-    final fun flushBlobRange(kotlin/ByteArray, kotlin/ByteArray, kotlin/Boolean): maryk.foundationdb/FdbFuture<kotlin/Boolean> // maryk.foundationdb/Tenant.flushBlobRange|flushBlobRange(kotlin.ByteArray;kotlin.ByteArray;kotlin.Boolean){}[0]
-    final fun flushBlobRange(kotlin/ByteArray, kotlin/ByteArray, kotlin/Boolean, kotlin/Long): maryk.foundationdb/FdbFuture<kotlin/Boolean> // maryk.foundationdb/Tenant.flushBlobRange|flushBlobRange(kotlin.ByteArray;kotlin.ByteArray;kotlin.Boolean;kotlin.Long){}[0]
-    final fun flushBlobRange(maryk.foundationdb/Range, kotlin/Boolean = ..., kotlin/Long = ...): maryk.foundationdb/FdbFuture<kotlin/Boolean> // maryk.foundationdb/Tenant.flushBlobRange|flushBlobRange(maryk.foundationdb.Range;kotlin.Boolean;kotlin.Long){}[0]
-    final fun getId(): maryk.foundationdb/FdbFuture<kotlin/Long> // maryk.foundationdb/Tenant.getId|getId(){}[0]
-    final fun getName(): kotlin/ByteArray // maryk.foundationdb/Tenant.getName|getName(){}[0]
-    final fun listBlobbifiedRanges(kotlin/ByteArray, kotlin/ByteArray, kotlin/Int): maryk.foundationdb/FdbFuture<kotlin.collections/List<maryk.foundationdb/Range>> // maryk.foundationdb/Tenant.listBlobbifiedRanges|listBlobbifiedRanges(kotlin.ByteArray;kotlin.ByteArray;kotlin.Int){}[0]
-    final fun listBlobbifiedRanges(maryk.foundationdb/Range, kotlin/Int): maryk.foundationdb/FdbFuture<kotlin.collections/List<maryk.foundationdb/Range>> // maryk.foundationdb/Tenant.listBlobbifiedRanges|listBlobbifiedRanges(maryk.foundationdb.Range;kotlin.Int){}[0]
-    final fun purgeBlobGranules(kotlin/ByteArray, kotlin/ByteArray, kotlin/Boolean): maryk.foundationdb/FdbFuture<kotlin/ByteArray> // maryk.foundationdb/Tenant.purgeBlobGranules|purgeBlobGranules(kotlin.ByteArray;kotlin.ByteArray;kotlin.Boolean){}[0]
-    final fun purgeBlobGranules(kotlin/ByteArray, kotlin/ByteArray, kotlin/Long, kotlin/Boolean): maryk.foundationdb/FdbFuture<kotlin/ByteArray> // maryk.foundationdb/Tenant.purgeBlobGranules|purgeBlobGranules(kotlin.ByteArray;kotlin.ByteArray;kotlin.Long;kotlin.Boolean){}[0]
-    final fun purgeBlobGranules(maryk.foundationdb/Range, kotlin/Long = ..., kotlin/Boolean = ...): maryk.foundationdb/FdbFuture<kotlin/ByteArray> // maryk.foundationdb/Tenant.purgeBlobGranules|purgeBlobGranules(maryk.foundationdb.Range;kotlin.Long;kotlin.Boolean){}[0]
-    final fun unblobbifyRange(kotlin/ByteArray, kotlin/ByteArray): maryk.foundationdb/FdbFuture<kotlin/Boolean> // maryk.foundationdb/Tenant.unblobbifyRange|unblobbifyRange(kotlin.ByteArray;kotlin.ByteArray){}[0]
-    final fun unblobbifyRange(maryk.foundationdb/Range): maryk.foundationdb/FdbFuture<kotlin/Boolean> // maryk.foundationdb/Tenant.unblobbifyRange|unblobbifyRange(maryk.foundationdb.Range){}[0]
-    final fun verifyBlobRange(kotlin/ByteArray, kotlin/ByteArray): maryk.foundationdb/FdbFuture<kotlin/Long> // maryk.foundationdb/Tenant.verifyBlobRange|verifyBlobRange(kotlin.ByteArray;kotlin.ByteArray){}[0]
-    final fun verifyBlobRange(kotlin/ByteArray, kotlin/ByteArray, kotlin/Long): maryk.foundationdb/FdbFuture<kotlin/Long> // maryk.foundationdb/Tenant.verifyBlobRange|verifyBlobRange(kotlin.ByteArray;kotlin.ByteArray;kotlin.Long){}[0]
-    final fun verifyBlobRange(maryk.foundationdb/Range, kotlin/Long = ...): maryk.foundationdb/FdbFuture<kotlin/Long> // maryk.foundationdb/Tenant.verifyBlobRange|verifyBlobRange(maryk.foundationdb.Range;kotlin.Long){}[0]
-    final fun waitPurgeGranulesComplete(kotlin/ByteArray): maryk.foundationdb/FdbFuture<kotlin/Unit> // maryk.foundationdb/Tenant.waitPurgeGranulesComplete|waitPurgeGranulesComplete(kotlin.ByteArray){}[0]
-}
-
 final class maryk.foundationdb/Transaction : kotlin/AutoCloseable, maryk.foundationdb/ReadTransaction, maryk.foundationdb/TransactionContext { // maryk.foundationdb/Transaction|null[0]
     final fun <#A1: kotlin/Any?> read(kotlin/Function1<maryk.foundationdb/ReadTransaction, #A1>): #A1 // maryk.foundationdb/Transaction.read|read(kotlin.Function1<maryk.foundationdb.ReadTransaction,0:0>){0§<kotlin.Any?>}[0]
     final fun <#A1: kotlin/Any?> readAsync(kotlin/Function1<maryk.foundationdb/ReadTransaction, maryk.foundationdb/FdbFuture<#A1>>): maryk.foundationdb/FdbFuture<#A1> // maryk.foundationdb/Transaction.readAsync|readAsync(kotlin.Function1<maryk.foundationdb.ReadTransaction,maryk.foundationdb.FdbFuture<0:0>>){0§<kotlin.Any?>}[0]
@@ -1459,6 +1416,7 @@ final class maryk.foundationdb/TransactionOptions : maryk.foundationdb/Transacti
     final fun setInitializeNewDatabase() // maryk.foundationdb/TransactionOptions.setInitializeNewDatabase|setInitializeNewDatabase(){}[0]
     final fun setLockAware() // maryk.foundationdb/TransactionOptions.setLockAware|setLockAware(){}[0]
     final fun setLogTransaction() // maryk.foundationdb/TransactionOptions.setLogTransaction|setLogTransaction(){}[0]
+    final fun setMaxGrvQueueDelay(kotlin/Long) // maryk.foundationdb/TransactionOptions.setMaxGrvQueueDelay|setMaxGrvQueueDelay(kotlin.Long){}[0]
     final fun setMaxRetryDelay(kotlin/Long) // maryk.foundationdb/TransactionOptions.setMaxRetryDelay|setMaxRetryDelay(kotlin.Long){}[0]
     final fun setNextWriteNoWriteConflictRange() // maryk.foundationdb/TransactionOptions.setNextWriteNoWriteConflictRange|setNextWriteNoWriteConflictRange(){}[0]
     final fun setPriorityBatch() // maryk.foundationdb/TransactionOptions.setPriorityBatch|setPriorityBatch(){}[0]
@@ -1580,8 +1538,6 @@ open class maryk.foundationdb/ReadTransaction : maryk.foundationdb/ReadTransacti
     final fun addReadConflictKeyIfNotSnapshot(kotlin/ByteArray): kotlin/Boolean // maryk.foundationdb/ReadTransaction.addReadConflictKeyIfNotSnapshot|addReadConflictKeyIfNotSnapshot(kotlin.ByteArray){}[0]
     final fun addReadConflictRangeIfNotSnapshot(kotlin/ByteArray, kotlin/ByteArray): kotlin/Boolean // maryk.foundationdb/ReadTransaction.addReadConflictRangeIfNotSnapshot|addReadConflictRangeIfNotSnapshot(kotlin.ByteArray;kotlin.ByteArray){}[0]
     final fun get(kotlin/ByteArray): maryk.foundationdb/FdbFuture<kotlin/ByteArray?> // maryk.foundationdb/ReadTransaction.get|get(kotlin.ByteArray){}[0]
-    final fun getBlobGranuleRanges(kotlin/ByteArray, kotlin/ByteArray, kotlin/Int): maryk.foundationdb/FdbFuture<kotlin.collections/List<maryk.foundationdb/Range>> // maryk.foundationdb/ReadTransaction.getBlobGranuleRanges|getBlobGranuleRanges(kotlin.ByteArray;kotlin.ByteArray;kotlin.Int){}[0]
-    final fun getBlobGranuleRanges(maryk.foundationdb/Range, kotlin/Int): maryk.foundationdb/FdbFuture<kotlin.collections/List<maryk.foundationdb/Range>> // maryk.foundationdb/ReadTransaction.getBlobGranuleRanges|getBlobGranuleRanges(maryk.foundationdb.Range;kotlin.Int){}[0]
     final fun getEstimatedRangeSizeBytes(kotlin/ByteArray, kotlin/ByteArray): maryk.foundationdb/FdbFuture<kotlin/Long> // maryk.foundationdb/ReadTransaction.getEstimatedRangeSizeBytes|getEstimatedRangeSizeBytes(kotlin.ByteArray;kotlin.ByteArray){}[0]
     final fun getKey(maryk.foundationdb/KeySelector): maryk.foundationdb/FdbFuture<kotlin/ByteArray> // maryk.foundationdb/ReadTransaction.getKey|getKey(maryk.foundationdb.KeySelector){}[0]
     final fun getMappedRange(kotlin/ByteArray, kotlin/ByteArray, kotlin/ByteArray): maryk.foundationdb.async/AsyncIterable<maryk.foundationdb/MappedKeyValue> // maryk.foundationdb/ReadTransaction.getMappedRange|getMappedRange(kotlin.ByteArray;kotlin.ByteArray;kotlin.ByteArray){}[0]
@@ -1609,6 +1565,8 @@ open class maryk.foundationdb/ReadTransaction : maryk.foundationdb/ReadTransacti
     final fun getRange(maryk.foundationdb/Range, kotlin/Int, kotlin/Boolean): maryk.foundationdb.async/AsyncIterable<maryk.foundationdb/KeyValue> // maryk.foundationdb/ReadTransaction.getRange|getRange(maryk.foundationdb.Range;kotlin.Int;kotlin.Boolean){}[0]
     final fun getRange(maryk.foundationdb/Range, kotlin/Int, kotlin/Boolean, maryk.foundationdb/StreamingMode): maryk.foundationdb.async/AsyncIterable<maryk.foundationdb/KeyValue> // maryk.foundationdb/ReadTransaction.getRange|getRange(maryk.foundationdb.Range;kotlin.Int;kotlin.Boolean;maryk.foundationdb.StreamingMode){}[0]
     final fun getRangeSplitPoints(kotlin/ByteArray, kotlin/ByteArray, kotlin/Long): maryk.foundationdb/FdbFuture<kotlin.collections/List<kotlin/ByteArray>> // maryk.foundationdb/ReadTransaction.getRangeSplitPoints|getRangeSplitPoints(kotlin.ByteArray;kotlin.ByteArray;kotlin.Long){}[0]
+    final fun getRangeSplitPoints(kotlin/ByteArray, kotlin/ByteArray, kotlin/Long, kotlin/Int): maryk.foundationdb/FdbFuture<kotlin.collections/List<kotlin/ByteArray>> // maryk.foundationdb/ReadTransaction.getRangeSplitPoints|getRangeSplitPoints(kotlin.ByteArray;kotlin.ByteArray;kotlin.Long;kotlin.Int){}[0]
+    final fun getRangeSplitPoints(maryk.foundationdb/Range, kotlin/Long, kotlin/Int): maryk.foundationdb/FdbFuture<kotlin.collections/List<kotlin/ByteArray>> // maryk.foundationdb/ReadTransaction.getRangeSplitPoints|getRangeSplitPoints(maryk.foundationdb.Range;kotlin.Long;kotlin.Int){}[0]
     final fun getReadVersion(): maryk.foundationdb/FdbFuture<kotlin/Long> // maryk.foundationdb/ReadTransaction.getReadVersion|getReadVersion(){}[0]
     final fun isSnapshot(): kotlin/Boolean // maryk.foundationdb/ReadTransaction.isSnapshot|isSnapshot(){}[0]
     final fun setReadVersion(kotlin/Long) // maryk.foundationdb/ReadTransaction.setReadVersion|setReadVersion(kotlin.Long){}[0]
@@ -1709,21 +1667,6 @@ final object maryk.foundationdb/StringUtil { // maryk.foundationdb/StringUtil|nu
     final fun validate(kotlin/String) // maryk.foundationdb/StringUtil.validate|validate(kotlin.String){}[0]
 }
 
-final object maryk.foundationdb/TenantManagement { // maryk.foundationdb/TenantManagement|null[0]
-    final fun createTenant(maryk.foundationdb/Database, kotlin/ByteArray): maryk.foundationdb/FdbFuture<kotlin/Unit> // maryk.foundationdb/TenantManagement.createTenant|createTenant(maryk.foundationdb.Database;kotlin.ByteArray){}[0]
-    final fun createTenant(maryk.foundationdb/Database, maryk.foundationdb.tuple/Tuple): maryk.foundationdb/FdbFuture<kotlin/Unit> // maryk.foundationdb/TenantManagement.createTenant|createTenant(maryk.foundationdb.Database;maryk.foundationdb.tuple.Tuple){}[0]
-    final fun createTenant(maryk.foundationdb/Transaction, kotlin/ByteArray) // maryk.foundationdb/TenantManagement.createTenant|createTenant(maryk.foundationdb.Transaction;kotlin.ByteArray){}[0]
-    final fun createTenant(maryk.foundationdb/Transaction, maryk.foundationdb.tuple/Tuple) // maryk.foundationdb/TenantManagement.createTenant|createTenant(maryk.foundationdb.Transaction;maryk.foundationdb.tuple.Tuple){}[0]
-    final fun deleteTenant(maryk.foundationdb/Database, kotlin/ByteArray): maryk.foundationdb/FdbFuture<kotlin/Unit> // maryk.foundationdb/TenantManagement.deleteTenant|deleteTenant(maryk.foundationdb.Database;kotlin.ByteArray){}[0]
-    final fun deleteTenant(maryk.foundationdb/Database, maryk.foundationdb.tuple/Tuple): maryk.foundationdb/FdbFuture<kotlin/Unit> // maryk.foundationdb/TenantManagement.deleteTenant|deleteTenant(maryk.foundationdb.Database;maryk.foundationdb.tuple.Tuple){}[0]
-    final fun deleteTenant(maryk.foundationdb/Transaction, kotlin/ByteArray) // maryk.foundationdb/TenantManagement.deleteTenant|deleteTenant(maryk.foundationdb.Transaction;kotlin.ByteArray){}[0]
-    final fun deleteTenant(maryk.foundationdb/Transaction, maryk.foundationdb.tuple/Tuple) // maryk.foundationdb/TenantManagement.deleteTenant|deleteTenant(maryk.foundationdb.Transaction;maryk.foundationdb.tuple.Tuple){}[0]
-    final fun listTenants(maryk.foundationdb/Database, kotlin/ByteArray = ..., kotlin/ByteArray = ..., kotlin/Int = ...): maryk.foundationdb/FdbFuture<kotlin.collections/List<maryk.foundationdb/KeyValue>> // maryk.foundationdb/TenantManagement.listTenants|listTenants(maryk.foundationdb.Database;kotlin.ByteArray;kotlin.ByteArray;kotlin.Int){}[0]
-    final fun listTenants(maryk.foundationdb/Database, maryk.foundationdb.tuple/Tuple, maryk.foundationdb.tuple/Tuple, kotlin/Int = ...): maryk.foundationdb/FdbFuture<kotlin.collections/List<maryk.foundationdb/KeyValue>> // maryk.foundationdb/TenantManagement.listTenants|listTenants(maryk.foundationdb.Database;maryk.foundationdb.tuple.Tuple;maryk.foundationdb.tuple.Tuple;kotlin.Int){}[0]
-    final fun openTenantsIterator(maryk.foundationdb/Database, kotlin/ByteArray = ..., kotlin/ByteArray = ..., kotlin/Int = ...): maryk.foundationdb.async/CloseableAsyncIterator<maryk.foundationdb/KeyValue> // maryk.foundationdb/TenantManagement.openTenantsIterator|openTenantsIterator(maryk.foundationdb.Database;kotlin.ByteArray;kotlin.ByteArray;kotlin.Int){}[0]
-    final fun openTenantsIterator(maryk.foundationdb/Database, maryk.foundationdb.tuple/Tuple, maryk.foundationdb.tuple/Tuple, kotlin/Int = ...): maryk.foundationdb.async/CloseableAsyncIterator<maryk.foundationdb/KeyValue> // maryk.foundationdb/TenantManagement.openTenantsIterator|openTenantsIterator(maryk.foundationdb.Database;maryk.foundationdb.tuple.Tuple;maryk.foundationdb.tuple.Tuple;kotlin.Int){}[0]
-}
-
 final object maryk.foundationdb/TupleUtil { // maryk.foundationdb/TupleUtil|null[0]
     final fun decodeDoubleBits(kotlin/Long): kotlin/Double // maryk.foundationdb/TupleUtil.decodeDoubleBits|decodeDoubleBits(kotlin.Long){}[0]
     final fun decodeFloatBits(kotlin/Int): kotlin/Float // maryk.foundationdb/TupleUtil.decodeFloatBits|decodeFloatBits(kotlin.Int){}[0]
@@ -1755,8 +1698,6 @@ final fun (maryk.foundationdb/ReadTransaction).maryk.foundationdb/collectRange(m
 final fun (maryk.foundationdb/ReadTransaction).maryk.foundationdb/rangeQuery(kotlin/ByteArray, kotlin/ByteArray, kotlin/Int = ..., kotlin/Boolean = ..., maryk.foundationdb/StreamingMode = ...): maryk.foundationdb/RangeQuery // maryk.foundationdb/rangeQuery|rangeQuery@maryk.foundationdb.ReadTransaction(kotlin.ByteArray;kotlin.ByteArray;kotlin.Int;kotlin.Boolean;maryk.foundationdb.StreamingMode){}[0]
 final fun (maryk.foundationdb/ReadTransaction).maryk.foundationdb/rangeQuery(maryk.foundationdb/KeySelector, maryk.foundationdb/KeySelector, kotlin/Int = ..., kotlin/Boolean = ..., maryk.foundationdb/StreamingMode = ...): maryk.foundationdb/RangeQuery // maryk.foundationdb/rangeQuery|rangeQuery@maryk.foundationdb.ReadTransaction(maryk.foundationdb.KeySelector;maryk.foundationdb.KeySelector;kotlin.Int;kotlin.Boolean;maryk.foundationdb.StreamingMode){}[0]
 final fun (maryk.foundationdb/ReadTransaction).maryk.foundationdb/rangeQuery(maryk.foundationdb/Range, kotlin/Int = ..., kotlin/Boolean = ..., maryk.foundationdb/StreamingMode = ...): maryk.foundationdb/RangeQuery // maryk.foundationdb/rangeQuery|rangeQuery@maryk.foundationdb.ReadTransaction(maryk.foundationdb.Range;kotlin.Int;kotlin.Boolean;maryk.foundationdb.StreamingMode){}[0]
-final fun (maryk.foundationdb/TenantManagement).maryk.foundationdb/listTenantsFlow(maryk.foundationdb/Database, kotlin/ByteArray = ..., kotlin/ByteArray = ..., kotlin/Int = ...): kotlinx.coroutines.flow/Flow<maryk.foundationdb/KeyValue> // maryk.foundationdb/listTenantsFlow|listTenantsFlow@maryk.foundationdb.TenantManagement(maryk.foundationdb.Database;kotlin.ByteArray;kotlin.ByteArray;kotlin.Int){}[0]
-final fun (maryk.foundationdb/TenantManagement).maryk.foundationdb/listTenantsFlow(maryk.foundationdb/Database, maryk.foundationdb.tuple/Tuple, maryk.foundationdb.tuple/Tuple, kotlin/Int = ...): kotlinx.coroutines.flow/Flow<maryk.foundationdb/KeyValue> // maryk.foundationdb/listTenantsFlow|listTenantsFlow@maryk.foundationdb.TenantManagement(maryk.foundationdb.Database;maryk.foundationdb.tuple.Tuple;maryk.foundationdb.tuple.Tuple;kotlin.Int){}[0]
 final fun (maryk.foundationdb/Transaction).maryk.foundationdb/rangeQuery(kotlin/ByteArray, kotlin/ByteArray, kotlin/Int = ..., kotlin/Boolean = ..., maryk.foundationdb/StreamingMode = ...): maryk.foundationdb/RangeQuery // maryk.foundationdb/rangeQuery|rangeQuery@maryk.foundationdb.Transaction(kotlin.ByteArray;kotlin.ByteArray;kotlin.Int;kotlin.Boolean;maryk.foundationdb.StreamingMode){}[0]
 final fun (maryk.foundationdb/Transaction).maryk.foundationdb/rangeQuery(maryk.foundationdb/KeySelector, maryk.foundationdb/KeySelector, kotlin/Int = ..., kotlin/Boolean = ..., maryk.foundationdb/StreamingMode = ...): maryk.foundationdb/RangeQuery // maryk.foundationdb/rangeQuery|rangeQuery@maryk.foundationdb.Transaction(maryk.foundationdb.KeySelector;maryk.foundationdb.KeySelector;kotlin.Int;kotlin.Boolean;maryk.foundationdb.StreamingMode){}[0]
 final fun (maryk.foundationdb/Transaction).maryk.foundationdb/rangeQuery(maryk.foundationdb/Range, kotlin/Int = ..., kotlin/Boolean = ..., maryk.foundationdb/StreamingMode = ...): maryk.foundationdb/RangeQuery // maryk.foundationdb/rangeQuery|rangeQuery@maryk.foundationdb.Transaction(maryk.foundationdb.Range;kotlin.Int;kotlin.Boolean;maryk.foundationdb.StreamingMode){}[0]

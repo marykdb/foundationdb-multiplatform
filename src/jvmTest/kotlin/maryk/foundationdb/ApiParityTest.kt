@@ -6,7 +6,6 @@ import com.apple.foundationdb.TransactionOptions as JavaTransactionOptions
 import com.apple.foundationdb.MutationType as JavaMutationType
 import com.apple.foundationdb.ReadTransaction as JavaReadTransaction
 import com.apple.foundationdb.Database as JavaDatabase
-import com.apple.foundationdb.Tenant as JavaTenant
 import com.apple.foundationdb.Transaction as JavaTransaction
 import java.lang.reflect.Modifier
 import kotlin.test.Test
@@ -44,9 +43,9 @@ class ApiParityTest {
     fun sharedCoreOperationNamesMatchUpstream() {
         for ((upstream, wrapper, exclusions) in listOf(
             Triple(JavaReadTransaction::class.java, ReadTransaction::class.java, setOf("getExecutor")),
-            Triple(JavaTransaction::class.java, Transaction::class.java, setOf("getExecutor")),
-            Triple(JavaDatabase::class.java, Database::class.java, setOf("getExecutor")),
-            Triple(JavaTenant::class.java, Tenant::class.java, setOf("getExecutor")))) {
+            // Kotlin getCommittedVersion already returns a primitive long on JVM.
+            Triple(JavaTransaction::class.java, Transaction::class.java, setOf("getExecutor", "getCommittedVersionAsPrimitive")),
+            Triple(JavaDatabase::class.java, Database::class.java, setOf("getExecutor")))) {
             val expected = upstream.methods.map { it.name }.toSet() - exclusions
             val actual = wrapper.methods.map { it.name }.toSet()
             assertTrue((expected - actual).isEmpty(), "${wrapper.simpleName}: missing ${expected - actual}")

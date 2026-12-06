@@ -54,6 +54,7 @@ import foundationdb.c.FDB_TR_OPTION_SPECIAL_KEY_SPACE_RELAXED
 import foundationdb.c.FDB_TR_OPTION_TAG
 import foundationdb.c.FDB_TR_OPTION_TIMEOUT
 import foundationdb.c.FDB_TR_OPTION_TRANSACTION_LOGGING_MAX_FIELD_LENGTH
+import foundationdb.c.FDB_TR_OPTION_MAX_GRV_QUEUE_DELAY
 import foundationdb.c.FDB_TR_OPTION_USE_GRV_CACHE
 import foundationdb.c.FDB_TR_OPTION_USE_PROVISIONAL_PROXIES
 import foundationdb.c.FDB_TR_OPTION_USED_DURING_COMMIT_PROTECTION_DISABLE
@@ -132,6 +133,7 @@ actual class TransactionOptions internal constructor(private val handle: NativeT
     actual override fun setExpensiveClearCostEstimationEnable() = set(FDB_TR_OPTION_EXPENSIVE_CLEAR_COST_ESTIMATION_ENABLE)
     actual override fun setBypassUnreadable() = set(FDB_TR_OPTION_BYPASS_UNREADABLE)
     actual override fun setUseGrvCache() = set(FDB_TR_OPTION_USE_GRV_CACHE)
+    actual override fun setMaxGrvQueueDelay(milliseconds: Long) = set(FDB_TR_OPTION_MAX_GRV_QUEUE_DELAY, milliseconds)
     actual override fun setAuthorizationToken(value: String) = set(FDB_TR_OPTION_AUTHORIZATION_TOKEN, value.encodeToByteArray())
     actual override fun setEnableReplicaConsistencyCheck() = set(FDB_TR_OPTION_ENABLE_REPLICA_CONSISTENCY_CHECK)
     actual override fun setConsistencyCheckRequiredReplicas(value: Long) = set(FDB_TR_OPTION_CONSISTENCY_CHECK_REQUIRED_REPLICAS, value)

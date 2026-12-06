@@ -5,17 +5,17 @@ import kotlinx.coroutines.flow.Flow
 import maryk.foundationdb.IterableComparator
 import maryk.foundationdb.KeyValue
 import maryk.foundationdb.MappedKeyValue
-import maryk.foundationdb.TenantManagement
-import maryk.foundationdb.listTenantsFlow
 import maryk.foundationdb.Database
 import maryk.foundationdb.FdbFuture
 import maryk.foundationdb.FutureCancellation
+import maryk.foundationdb.Range
 import maryk.foundationdb.asDeferred
 import maryk.foundationdb.asFdbFuture
 import maryk.foundationdb.readSuspend
 import maryk.foundationdb.runSuspend
 import maryk.foundationdb.async.AsyncIterable
 import maryk.foundationdb.async.asFlow
+import maryk.foundationdb.options.configure
 import maryk.foundationdb.tuple.Tuple
 import maryk.foundationdb.tuple.TupleInteger
 
@@ -27,4 +27,7 @@ suspend fun write(database: Database) = database.runSuspend { it.set(byteArrayOf
 
 fun compareTupleItems(a: Iterable<Any?>, b: Iterable<Any?>): Int = IterableComparator<Any?>().compare(a, b)
 fun asKeyValue(row: MappedKeyValue): KeyValue = row
-fun tenantStream(database: Database): Flow<KeyValue> = TenantManagement.listTenantsFlow(database)
+suspend fun splitPoints(database: Database, range: Range) = database.readSuspend {
+    it.options().configure { maxGrvQueueDelay(100) }
+    it.getRangeSplitPoints(range, chunkSize = 1024, limit = 10).await()
+}

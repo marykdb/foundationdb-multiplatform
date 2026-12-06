@@ -94,7 +94,7 @@ configure_if_needed() {
   # Configure a single-memory test database; ignore errors if it already exists.
   if [[ -x "$BIN_DIR/fdbcli" ]]; then
     local configure_output
-    configure_output="$("$BIN_DIR/fdbcli" --timeout 15 --exec "configure new single memory tenant_mode=optional_experimental logs=1 commit_proxies=1 grv_proxies=1" 2>&1 || true)"
+    configure_output="$("$BIN_DIR/fdbcli" --timeout 15 --exec "configure new single memory logs=1 commit_proxies=1 grv_proxies=1" 2>&1 || true)"
     if grep -qi "Database created" <<<"$configure_output"; then
       echo "$configure_output"
     elif grep -qi "Database already exists" <<<"$configure_output"; then
@@ -103,30 +103,6 @@ configure_if_needed() {
       echo "$configure_output" >&2
     fi
   fi
-}
-
-ensure_tenant_mode() {
-  if [[ -x "$BIN_DIR/fdbcli" ]]; then
-    local tenant_output
-    tenant_output="$("$BIN_DIR/fdbcli" --timeout 15 --exec "configure tenant_mode=optional_experimental" 2>&1 || true)"
-    if [[ -n "$tenant_output" ]]; then
-      if grep -qi "error" <<<"$tenant_output" && ! grep -qi "already" <<<"$tenant_output"; then
-        echo "$tenant_output" >&2
-      else
-        echo "$tenant_output"
-      fi
-    fi
-  fi
-}
-
-verify_tenant_support() {
-  local verify_output
-  if ! verify_output="$("$BIN_DIR/fdbcli" --timeout 15 --exec "tenant list" 2>&1)" ||
-     grep -qiE '^(error:|.*tenants have been disabled)' <<<"$verify_output"; then
-    echo "Tenant list failed: $verify_output" >&2
-    return 1
-  fi
-  echo "$verify_output"
 }
 
 start_server
@@ -152,8 +128,5 @@ if ! wait_ready; then
   echo "fdbserver did not become ready in time" >&2
   exit 1
 fi
-
-ensure_tenant_mode
-verify_tenant_support
 
 echo "FoundationDB is ready for tests (PID $(cat "$PID_FILE"))"

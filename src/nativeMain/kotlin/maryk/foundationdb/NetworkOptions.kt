@@ -64,6 +64,7 @@ import foundationdb.c.FDB_NET_OPTION_TRACE_ENABLE
 import foundationdb.c.FDB_NET_OPTION_TRACE_FILE_IDENTIFIER
 import foundationdb.c.FDB_NET_OPTION_TRACE_FORMAT
 import foundationdb.c.FDB_NET_OPTION_TRACE_INITIALIZE_ON_SETUP
+import foundationdb.c.FDB_NET_OPTION_TRACE_IP
 import foundationdb.c.FDB_NET_OPTION_TRACE_LOG_GROUP
 import foundationdb.c.FDB_NET_OPTION_TRACE_MAX_LOGS_SIZE
 import foundationdb.c.FDB_NET_OPTION_TRACE_PARTIAL_FILE_SUFFIX
@@ -117,6 +118,7 @@ actual class NetworkOptions internal constructor(private val native: Unit = Unit
     actual fun setTraceShareAmongClientThreads() = set(FDB_NET_OPTION_TRACE_SHARE_AMONG_CLIENT_THREADS)
     actual fun setTraceInitializeOnSetup() = set(FDB_NET_OPTION_TRACE_INITIALIZE_ON_SETUP)
     actual fun setTracePartialFileSuffix(suffix: String) = set(FDB_NET_OPTION_TRACE_PARTIAL_FILE_SUFFIX, suffix)
+    actual fun setTraceIp(address: String) = set(FDB_NET_OPTION_TRACE_IP, address)
     actual fun setKnob(knob: String) = set(FDB_NET_OPTION_KNOB, knob)
     actual fun setTLSCertBytes(bytes: ByteArray) = set(FDB_NET_OPTION_TLS_CERT_BYTES, bytes)
     actual fun setTLSCertPath(path: String) = set(FDB_NET_OPTION_TLS_CERT_PATH, path)

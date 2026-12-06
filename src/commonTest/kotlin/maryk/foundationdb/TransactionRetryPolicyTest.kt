@@ -80,33 +80,4 @@ class TransactionRetryPolicyTest {
         }
         assertEquals(1031, failure.fdbCode())
     }
-
-    @Suppress("DEPRECATION")
-    @Test
-    fun tenantRetriesRetainDatabaseDefaults() = harness.runAndReset {
-        database.options().setTransactionRetryLimit(1)
-        database.options().setTransactionMaxRetryDelay(1)
-        val name = key("retry-policy-tenant")
-        TenantManagement.createTenant(database, name).await()
-        try {
-            val tenant = database.openTenant(name)
-            try {
-                for (mode in 0..5) {
-                    var attempts = 0
-                    val failure = assertFails {
-                        when (mode) {
-                            0 -> tenant.run<Unit> { conflict(++attempts) }
-                            1 -> tenant.read<Unit> { conflict(++attempts) }
-                            2 -> tenant.runAsync<Unit> { fdbFuture { conflict(++attempts) } }.await()
-                            3 -> tenant.readAsync<Unit> { fdbFuture { conflict(++attempts) } }.await()
-                            4 -> tenant.runSuspend<Unit> { conflict(++attempts) }
-                            else -> tenant.readSuspend<Unit> { conflict(++attempts) }
-                        }
-                    }
-                    assertEquals(1020, failure.fdbCode())
-                    assertEquals(2, attempts)
-                }
-            } finally { tenant.close() }
-        } finally { TenantManagement.deleteTenant(database, name).await() }
-    }
 }

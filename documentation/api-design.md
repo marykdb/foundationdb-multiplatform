@@ -7,7 +7,7 @@ JVM-specific integration is available through `maryk.foundationdb.jvm`.
 ## Client lifecycle
 
 FoundationDB's network is process-wide. Close iterators, transactions and databases
-when their work is complete. The database, transaction, tenant and closeable iterator
+when their work is complete. The database, transaction and closeable iterator
 types implement Kotlin's `AutoCloseable` for scoped `use { … }` blocks.
 Before a Native process exits, its host application must
 call `FDB.instance().shutdown()` after its final FoundationDB operation. Native shutdown
@@ -36,13 +36,13 @@ and handler helpers observe their input and handler-returned futures without can
 them when their result is cancelled. Cancel input operations explicitly when you own
 them. `whileTrue` owns the operation produced by each invocation of its body.
 
-Database and tenant retry operations own their transaction. Cancelling their future
+Database retry operations own their transaction. Cancelling their future
 cancels the active body or commit and closes the transaction; a replacement delivered
 by an in-flight retry is closed when it arrives. An observed wait leaves this ownership
 with the operation. Explicit transaction contexts retain caller close ownership.
 
-Cancellation is best effort. In particular, cancellation of an administration operation
-does not guarantee that its transaction did not commit.
+Cancellation is best effort. Cancelling an operation does not guarantee that its
+transaction did not commit.
 
 ## Streaming and collection
 
@@ -57,13 +57,9 @@ List-backed `closeableAsyncIterator` factories close exactly once when exhaustio
 observed through `hasNext` or `onHasNext`, or when explicitly closed/cancelled. Closed
 list cursors report no remaining rows and `next` throws. Close after early termination.
 
-`TenantManagement.openTenantsIterator` owns a transaction and closes it on exhaustion
-or read failure. Close or cancel it after early termination. `listTenantsFlow` creates a
-fresh iterator and transaction per collector. Materialized `listTenants` can retry its
-whole read; a partially emitted tenant stream does not retry automatically. Resume a
-stream from application-owned progress after explicitly reopening it.
-
-Plain, mapped and tenant range limits must be nonnegative. Zero means unlimited.
+Plain and mapped range limits must be nonnegative. Zero means unlimited.
+The limit on `getRangeSplitPoints` counts interior split points. The returned list
+includes the start and end keys, and a negative limit allows any number of splits.
 Finite range summaries distinguish exhaustion from additional available rows and retain
 the last returned key, including when the terminal page is empty.
 
@@ -111,7 +107,7 @@ key and value bytes, fetch duration and failed pages. JNI and Java direct-buffer
 counters apply to JVM operations.
 
 On Native, `FDB.setUnclosedWarning(true)` enables diagnostics for subsequently
-opened databases, tenants and transactions. A warning can be emitted when the
+opened databases and transactions. A warning can be emitted when the
 resource becomes unreachable. Explicit `close()` or `use { … }` controls its lifetime.
 
 `maryk.foundationdb.jvm` provides executor overloads, runtime controls,

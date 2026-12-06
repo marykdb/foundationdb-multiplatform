@@ -6,8 +6,8 @@ import kotlin.coroutines.EmptyCoroutineContext
  * Shared behaviour of FoundationDB contexts that can execute transactional work.
  *
  * [run] and [runAsync] commit their work on success, including when called on an explicit
- * [Transaction]. The caller still owns closing an explicit transaction. Database and tenant
- * contexts create and close their own transactions.
+ * [Transaction]. The caller still owns closing an explicit transaction. Database contexts
+ * create and close their own transactions.
  */
 interface TransactionContext : ReadTransactionContext {
     /**

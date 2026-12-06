@@ -22,7 +22,6 @@ import foundationdb.c.FDB_DB_OPTION_TRANSACTION_REPORT_CONFLICTING_KEYS
 import foundationdb.c.FDB_DB_OPTION_TRANSACTION_SIZE_LIMIT
 import foundationdb.c.FDB_DB_OPTION_TRANSACTION_TIMEOUT
 import foundationdb.c.FDB_DB_OPTION_TRANSACTION_USED_DURING_COMMIT_PROTECTION_DISABLE
-import foundationdb.c.FDB_DB_OPTION_USE_CONFIG_DATABASE
 import foundationdb.c.fdb_database_set_option
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -72,7 +71,6 @@ actual class DatabaseOptions internal constructor(private val handle: NativeData
     actual override fun setTransactionBypassUnreadable() = set(FDB_DB_OPTION_TRANSACTION_BYPASS_UNREADABLE)
     actual override fun setTransactionUsedDuringCommitProtectionDisable() = set(FDB_DB_OPTION_TRANSACTION_USED_DURING_COMMIT_PROTECTION_DISABLE)
     actual override fun setTransactionReportConflictingKeys() = set(FDB_DB_OPTION_TRANSACTION_REPORT_CONFLICTING_KEYS)
-    actual override fun setUseConfigDatabase() = set(FDB_DB_OPTION_USE_CONFIG_DATABASE)
     actual override fun setTestCausalReadRisky(value: Long) = set(FDB_DB_OPTION_TEST_CAUSAL_READ_RISKY, value)
     @Deprecated("Deprecated upstream; retained for FoundationDB API compatibility.")
     actual override fun setTransactionIncludePortInAddress() = set(FDB_DB_OPTION_TRANSACTION_INCLUDE_PORT_IN_ADDRESS)

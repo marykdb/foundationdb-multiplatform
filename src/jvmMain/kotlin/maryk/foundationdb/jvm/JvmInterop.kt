@@ -8,7 +8,6 @@ import com.apple.foundationdb.EventKeeper as JavaEventKeeper
 import com.apple.foundationdb.Database as JavaDatabase
 import com.apple.foundationdb.Transaction as JavaTransaction
 import com.apple.foundationdb.ReadTransaction as JavaReadTransaction
-import com.apple.foundationdb.Tenant as JavaTenant
 import com.apple.foundationdb.FDB as JavaFDB
 import maryk.foundationdb.Database
 import maryk.foundationdb.Event
@@ -18,7 +17,6 @@ import maryk.foundationdb.FdbEvent
 import maryk.foundationdb.FdbFuture
 import maryk.foundationdb.ReadTransaction
 import maryk.foundationdb.Transaction
-import maryk.foundationdb.Tenant
 import maryk.foundationdb.asCompletableFuture
 import maryk.foundationdb.toFdbFuture
 import maryk.foundationdb.tuple.Tuple
@@ -27,7 +25,6 @@ import maryk.foundationdb.tuple.Tuple
 fun Database.asJavaDatabase(): JavaDatabase = delegate
 fun Transaction.asJavaTransaction(): JavaTransaction = delegate
 fun ReadTransaction.asJavaReadTransaction(): JavaReadTransaction = delegate
-fun Tenant.asJavaTenant(): JavaTenant = delegate
 fun FDB.asJavaFDB(): JavaFDB = delegate
 
 /** Cancelling this bridge requests cancellation of the source operation. */
@@ -45,10 +42,8 @@ fun FDB.isDirectBufferQueriesEnabled(): Boolean = delegate.isDirectBufferQueries
 fun FDB.resizeDirectBufferPool(poolSize: Int, bufferSize: Int) = delegate.resizeDirectBufferPool(poolSize, bufferSize)
 fun Database.createTransaction(executor: Executor, events: EventKeeper? = null): Transaction =
     Transaction(if (events == null) delegate.createTransaction(executor) else delegate.createTransaction(executor, events.asJavaEventKeeper()))
-fun Tenant.createTransaction(executor: Executor): Transaction = Transaction(delegate.createTransaction(executor))
 val Database.executor: Executor get() = delegate.executor
 val ReadTransaction.executor: Executor get() = delegate.executor
-val Tenant.executor: Executor get() = delegate.executor
 fun Tuple.packInto(buffer: ByteBuffer) = delegate.packInto(buffer)
 /** Stream values use the common Kotlin representation, including TupleInteger and Uuid. */
 fun Tuple.stream(): Stream<Any?> = items.stream()

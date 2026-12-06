@@ -21,7 +21,6 @@ internal class RecordingDatabaseSink : DatabaseOptionSink {
     override fun setTransactionBypassUnreadable() { events += "bypassUnreadable" }
     override fun setTransactionUsedDuringCommitProtectionDisable() { events += "usedDuringCommit" }
     override fun setTransactionReportConflictingKeys() { events += "reportConflicts" }
-    override fun setUseConfigDatabase() { events += "useConfigDatabase" }
     override fun setTestCausalReadRisky(value: Long) { events += "testCausal:$value" }
 }
 
@@ -44,7 +43,6 @@ internal class RecordingDatabaseSinkAll : DatabaseOptionSink {
     override fun setTransactionBypassUnreadable() = mark("setTransactionBypassUnreadable")
     override fun setTransactionUsedDuringCommitProtectionDisable() = mark("setTransactionUsedDuringCommitProtectionDisable")
     override fun setTransactionReportConflictingKeys() = mark("setTransactionReportConflictingKeys")
-    override fun setUseConfigDatabase() = mark("setUseConfigDatabase")
     override fun setTestCausalReadRisky(value: Long) = mark("setTestCausalReadRisky")
 
     companion object {
@@ -65,7 +63,6 @@ internal class RecordingDatabaseSinkAll : DatabaseOptionSink {
             "setTransactionBypassUnreadable",
             "setTransactionUsedDuringCommitProtectionDisable",
             "setTransactionReportConflictingKeys",
-            "setUseConfigDatabase",
             "setTestCausalReadRisky"
         )
     }

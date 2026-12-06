@@ -44,39 +44,16 @@ public final class maryk/foundationdb/CoroutineInteropKt {
 }
 
 public final class maryk/foundationdb/Database : java/lang/AutoCloseable, maryk/foundationdb/TransactionContext {
-	public final fun blobbifyRange (Lmaryk/foundationdb/Range;)Lmaryk/foundationdb/FdbFuture;
-	public final fun blobbifyRange ([B[B)Lmaryk/foundationdb/FdbFuture;
-	public final fun blobbifyRangeBlocking (Lmaryk/foundationdb/Range;)Lmaryk/foundationdb/FdbFuture;
-	public final fun blobbifyRangeBlocking ([B[B)Lmaryk/foundationdb/FdbFuture;
 	public fun close ()V
 	public final fun createTransaction ()Lmaryk/foundationdb/Transaction;
 	public final fun createTransaction (Lmaryk/foundationdb/EventKeeper;)Lmaryk/foundationdb/Transaction;
-	public final fun flushBlobRange (Lmaryk/foundationdb/Range;ZJ)Lmaryk/foundationdb/FdbFuture;
-	public final fun flushBlobRange ([B[BZ)Lmaryk/foundationdb/FdbFuture;
-	public final fun flushBlobRange ([B[BZJ)Lmaryk/foundationdb/FdbFuture;
-	public static synthetic fun flushBlobRange$default (Lmaryk/foundationdb/Database;Lmaryk/foundationdb/Range;ZJILjava/lang/Object;)Lmaryk/foundationdb/FdbFuture;
 	public final fun getClientStatus ()Lmaryk/foundationdb/FdbFuture;
 	public final fun getMainThreadBusyness ()D
-	public final fun listBlobbifiedRanges (Lmaryk/foundationdb/Range;I)Lmaryk/foundationdb/FdbFuture;
-	public final fun listBlobbifiedRanges ([B[BI)Lmaryk/foundationdb/FdbFuture;
-	public final fun openTenant (Lmaryk/foundationdb/tuple/Tuple;)Lmaryk/foundationdb/Tenant;
-	public final fun openTenant ([B)Lmaryk/foundationdb/Tenant;
 	public final fun options ()Lmaryk/foundationdb/DatabaseOptions;
-	public final fun purgeBlobGranules (Lmaryk/foundationdb/Range;JZ)Lmaryk/foundationdb/FdbFuture;
-	public final fun purgeBlobGranules ([B[BJZ)Lmaryk/foundationdb/FdbFuture;
-	public final fun purgeBlobGranules ([B[BZ)Lmaryk/foundationdb/FdbFuture;
-	public static synthetic fun purgeBlobGranules$default (Lmaryk/foundationdb/Database;Lmaryk/foundationdb/Range;JZILjava/lang/Object;)Lmaryk/foundationdb/FdbFuture;
 	public fun read (Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
 	public fun readAsync (Lkotlin/jvm/functions/Function1;)Lmaryk/foundationdb/FdbFuture;
 	public fun run (Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
 	public fun runAsync (Lkotlin/jvm/functions/Function1;)Lmaryk/foundationdb/FdbFuture;
-	public final fun unblobbifyRange (Lmaryk/foundationdb/Range;)Lmaryk/foundationdb/FdbFuture;
-	public final fun unblobbifyRange ([B[B)Lmaryk/foundationdb/FdbFuture;
-	public final fun verifyBlobRange (Lmaryk/foundationdb/Range;J)Lmaryk/foundationdb/FdbFuture;
-	public final fun verifyBlobRange ([B[B)Lmaryk/foundationdb/FdbFuture;
-	public final fun verifyBlobRange ([B[BJ)Lmaryk/foundationdb/FdbFuture;
-	public static synthetic fun verifyBlobRange$default (Lmaryk/foundationdb/Database;Lmaryk/foundationdb/Range;JILjava/lang/Object;)Lmaryk/foundationdb/FdbFuture;
-	public final fun waitPurgeGranulesComplete ([B)Lmaryk/foundationdb/FdbFuture;
 }
 
 public abstract interface class maryk/foundationdb/DatabaseOptionSink {
@@ -98,7 +75,6 @@ public abstract interface class maryk/foundationdb/DatabaseOptionSink {
 	public abstract fun setTransactionSizeLimit (J)V
 	public abstract fun setTransactionTimeout (J)V
 	public abstract fun setTransactionUsedDuringCommitProtectionDisable ()V
-	public abstract fun setUseConfigDatabase ()V
 }
 
 public final class maryk/foundationdb/DatabaseOptionSink$DefaultImpls {
@@ -126,7 +102,6 @@ public final class maryk/foundationdb/DatabaseOptions : maryk/foundationdb/Datab
 	public fun setTransactionSizeLimit (J)V
 	public fun setTransactionTimeout (J)V
 	public fun setTransactionUsedDuringCommitProtectionDisable ()V
-	public fun setUseConfigDatabase ()V
 }
 
 public abstract interface class maryk/foundationdb/Event {
@@ -154,9 +129,6 @@ public final class maryk/foundationdb/EventKeeper$DefaultImpls {
 	public static fun getTime (Lmaryk/foundationdb/EventKeeper;Lmaryk/foundationdb/Event;Lkotlin/time/DurationUnit;)J
 	public static fun increment (Lmaryk/foundationdb/EventKeeper;Lmaryk/foundationdb/Event;)V
 	public static fun time (Lmaryk/foundationdb/EventKeeper;Lmaryk/foundationdb/Event;JLkotlin/time/DurationUnit;)V
-}
-
-public abstract interface annotation class maryk/foundationdb/ExperimentalBlobGranules : java/lang/annotation/Annotation {
 }
 
 public final class maryk/foundationdb/FDB {
@@ -387,6 +359,7 @@ public final class maryk/foundationdb/NetworkOptions {
 	public final fun setTraceFileIdentifier (Ljava/lang/String;)V
 	public final fun setTraceFormat (Ljava/lang/String;)V
 	public final fun setTraceInitializeOnSetup ()V
+	public final fun setTraceIp (Ljava/lang/String;)V
 	public final fun setTraceLogGroup (Ljava/lang/String;)V
 	public final fun setTraceMaxLogsSize (J)V
 	public final fun setTracePartialFileSuffix (Ljava/lang/String;)V
@@ -474,8 +447,6 @@ public class maryk/foundationdb/ReadTransaction : maryk/foundationdb/ReadTransac
 	public final fun addReadConflictKeyIfNotSnapshot ([B)Z
 	public final fun addReadConflictRangeIfNotSnapshot ([B[B)Z
 	public final fun get ([B)Lmaryk/foundationdb/FdbFuture;
-	public final fun getBlobGranuleRanges (Lmaryk/foundationdb/Range;I)Lmaryk/foundationdb/FdbFuture;
-	public final fun getBlobGranuleRanges ([B[BI)Lmaryk/foundationdb/FdbFuture;
 	public fun getEstimatedRangeSizeBytes (Lmaryk/foundationdb/Range;)Lmaryk/foundationdb/FdbFuture;
 	public final fun getEstimatedRangeSizeBytes ([B[B)Lmaryk/foundationdb/FdbFuture;
 	public final fun getKey (Lmaryk/foundationdb/KeySelector;)Lmaryk/foundationdb/FdbFuture;
@@ -504,7 +475,9 @@ public class maryk/foundationdb/ReadTransaction : maryk/foundationdb/ReadTransac
 	public final fun getRange ([B[BIZ)Lmaryk/foundationdb/async/AsyncIterable;
 	public final fun getRange ([B[BIZLmaryk/foundationdb/StreamingMode;)Lmaryk/foundationdb/async/AsyncIterable;
 	public fun getRangeSplitPoints (Lmaryk/foundationdb/Range;J)Lmaryk/foundationdb/FdbFuture;
+	public final fun getRangeSplitPoints (Lmaryk/foundationdb/Range;JI)Lmaryk/foundationdb/FdbFuture;
 	public final fun getRangeSplitPoints ([B[BJ)Lmaryk/foundationdb/FdbFuture;
+	public final fun getRangeSplitPoints ([B[BJI)Lmaryk/foundationdb/FdbFuture;
 	public final fun getReadVersion ()Lmaryk/foundationdb/FdbFuture;
 	public final fun isSnapshot ()Z
 	public fun options ()Lmaryk/foundationdb/TransactionOptions;
@@ -546,65 +519,6 @@ public final class maryk/foundationdb/StringUtil {
 	public final fun compareUtf8 (Ljava/lang/String;Ljava/lang/String;)I
 	public final fun packedSize (Ljava/lang/String;)I
 	public final fun validate (Ljava/lang/String;)V
-}
-
-public final class maryk/foundationdb/Tenant : java/lang/AutoCloseable, maryk/foundationdb/TransactionContext {
-	public final fun blobbifyRange (Lmaryk/foundationdb/Range;)Lmaryk/foundationdb/FdbFuture;
-	public final fun blobbifyRange ([B[B)Lmaryk/foundationdb/FdbFuture;
-	public final fun blobbifyRangeBlocking (Lmaryk/foundationdb/Range;)Lmaryk/foundationdb/FdbFuture;
-	public final fun blobbifyRangeBlocking ([B[B)Lmaryk/foundationdb/FdbFuture;
-	public fun close ()V
-	public final fun createTransaction ()Lmaryk/foundationdb/Transaction;
-	public final fun flushBlobRange (Lmaryk/foundationdb/Range;ZJ)Lmaryk/foundationdb/FdbFuture;
-	public final fun flushBlobRange ([B[BZ)Lmaryk/foundationdb/FdbFuture;
-	public final fun flushBlobRange ([B[BZJ)Lmaryk/foundationdb/FdbFuture;
-	public static synthetic fun flushBlobRange$default (Lmaryk/foundationdb/Tenant;Lmaryk/foundationdb/Range;ZJILjava/lang/Object;)Lmaryk/foundationdb/FdbFuture;
-	public final fun getId ()Lmaryk/foundationdb/FdbFuture;
-	public final fun getName ()[B
-	public final fun listBlobbifiedRanges (Lmaryk/foundationdb/Range;I)Lmaryk/foundationdb/FdbFuture;
-	public final fun listBlobbifiedRanges ([B[BI)Lmaryk/foundationdb/FdbFuture;
-	public final fun purgeBlobGranules (Lmaryk/foundationdb/Range;JZ)Lmaryk/foundationdb/FdbFuture;
-	public final fun purgeBlobGranules ([B[BJZ)Lmaryk/foundationdb/FdbFuture;
-	public final fun purgeBlobGranules ([B[BZ)Lmaryk/foundationdb/FdbFuture;
-	public static synthetic fun purgeBlobGranules$default (Lmaryk/foundationdb/Tenant;Lmaryk/foundationdb/Range;JZILjava/lang/Object;)Lmaryk/foundationdb/FdbFuture;
-	public fun read (Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
-	public fun readAsync (Lkotlin/jvm/functions/Function1;)Lmaryk/foundationdb/FdbFuture;
-	public fun run (Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
-	public fun runAsync (Lkotlin/jvm/functions/Function1;)Lmaryk/foundationdb/FdbFuture;
-	public final fun unblobbifyRange (Lmaryk/foundationdb/Range;)Lmaryk/foundationdb/FdbFuture;
-	public final fun unblobbifyRange ([B[B)Lmaryk/foundationdb/FdbFuture;
-	public final fun verifyBlobRange (Lmaryk/foundationdb/Range;J)Lmaryk/foundationdb/FdbFuture;
-	public final fun verifyBlobRange ([B[B)Lmaryk/foundationdb/FdbFuture;
-	public final fun verifyBlobRange ([B[BJ)Lmaryk/foundationdb/FdbFuture;
-	public static synthetic fun verifyBlobRange$default (Lmaryk/foundationdb/Tenant;Lmaryk/foundationdb/Range;JILjava/lang/Object;)Lmaryk/foundationdb/FdbFuture;
-	public final fun waitPurgeGranulesComplete ([B)Lmaryk/foundationdb/FdbFuture;
-}
-
-public final class maryk/foundationdb/TenantIterationKt {
-	public static final fun listTenantsFlow (Lmaryk/foundationdb/TenantManagement;Lmaryk/foundationdb/Database;Lmaryk/foundationdb/tuple/Tuple;Lmaryk/foundationdb/tuple/Tuple;I)Lkotlinx/coroutines/flow/Flow;
-	public static final fun listTenantsFlow (Lmaryk/foundationdb/TenantManagement;Lmaryk/foundationdb/Database;[B[BI)Lkotlinx/coroutines/flow/Flow;
-	public static synthetic fun listTenantsFlow$default (Lmaryk/foundationdb/TenantManagement;Lmaryk/foundationdb/Database;Lmaryk/foundationdb/tuple/Tuple;Lmaryk/foundationdb/tuple/Tuple;IILjava/lang/Object;)Lkotlinx/coroutines/flow/Flow;
-	public static synthetic fun listTenantsFlow$default (Lmaryk/foundationdb/TenantManagement;Lmaryk/foundationdb/Database;[B[BIILjava/lang/Object;)Lkotlinx/coroutines/flow/Flow;
-}
-
-public final class maryk/foundationdb/TenantManagement {
-	public static final field INSTANCE Lmaryk/foundationdb/TenantManagement;
-	public final fun createTenant (Lmaryk/foundationdb/Database;Lmaryk/foundationdb/tuple/Tuple;)Lmaryk/foundationdb/FdbFuture;
-	public final fun createTenant (Lmaryk/foundationdb/Database;[B)Lmaryk/foundationdb/FdbFuture;
-	public final fun createTenant (Lmaryk/foundationdb/Transaction;Lmaryk/foundationdb/tuple/Tuple;)V
-	public final fun createTenant (Lmaryk/foundationdb/Transaction;[B)V
-	public final fun deleteTenant (Lmaryk/foundationdb/Database;Lmaryk/foundationdb/tuple/Tuple;)Lmaryk/foundationdb/FdbFuture;
-	public final fun deleteTenant (Lmaryk/foundationdb/Database;[B)Lmaryk/foundationdb/FdbFuture;
-	public final fun deleteTenant (Lmaryk/foundationdb/Transaction;Lmaryk/foundationdb/tuple/Tuple;)V
-	public final fun deleteTenant (Lmaryk/foundationdb/Transaction;[B)V
-	public final fun listTenants (Lmaryk/foundationdb/Database;Lmaryk/foundationdb/tuple/Tuple;Lmaryk/foundationdb/tuple/Tuple;I)Lmaryk/foundationdb/FdbFuture;
-	public final fun listTenants (Lmaryk/foundationdb/Database;[B[BI)Lmaryk/foundationdb/FdbFuture;
-	public static synthetic fun listTenants$default (Lmaryk/foundationdb/TenantManagement;Lmaryk/foundationdb/Database;Lmaryk/foundationdb/tuple/Tuple;Lmaryk/foundationdb/tuple/Tuple;IILjava/lang/Object;)Lmaryk/foundationdb/FdbFuture;
-	public static synthetic fun listTenants$default (Lmaryk/foundationdb/TenantManagement;Lmaryk/foundationdb/Database;[B[BIILjava/lang/Object;)Lmaryk/foundationdb/FdbFuture;
-	public final fun openTenantsIterator (Lmaryk/foundationdb/Database;Lmaryk/foundationdb/tuple/Tuple;Lmaryk/foundationdb/tuple/Tuple;I)Lmaryk/foundationdb/async/CloseableAsyncIterator;
-	public final fun openTenantsIterator (Lmaryk/foundationdb/Database;[B[BI)Lmaryk/foundationdb/async/CloseableAsyncIterator;
-	public static synthetic fun openTenantsIterator$default (Lmaryk/foundationdb/TenantManagement;Lmaryk/foundationdb/Database;Lmaryk/foundationdb/tuple/Tuple;Lmaryk/foundationdb/tuple/Tuple;IILjava/lang/Object;)Lmaryk/foundationdb/async/CloseableAsyncIterator;
-	public static synthetic fun openTenantsIterator$default (Lmaryk/foundationdb/TenantManagement;Lmaryk/foundationdb/Database;[B[BIILjava/lang/Object;)Lmaryk/foundationdb/async/CloseableAsyncIterator;
 }
 
 public final class maryk/foundationdb/Transaction : maryk/foundationdb/ReadTransaction, java/lang/AutoCloseable, maryk/foundationdb/TransactionContext {
@@ -671,6 +585,7 @@ public abstract interface class maryk/foundationdb/TransactionOptionSink {
 	public abstract fun setInitializeNewDatabase ()V
 	public abstract fun setLockAware ()V
 	public abstract fun setLogTransaction ()V
+	public fun setMaxGrvQueueDelay (J)V
 	public abstract fun setMaxRetryDelay (J)V
 	public abstract fun setNextWriteNoWriteConflictRange ()V
 	public abstract fun setPriorityBatch ()V
@@ -707,6 +622,7 @@ public final class maryk/foundationdb/TransactionOptionSink$DefaultImpls {
 	public static fun setConsistencyCheckRequiredReplicas (Lmaryk/foundationdb/TransactionOptionSink;J)V
 	public static fun setDurabilityDevNullIsWebScale (Lmaryk/foundationdb/TransactionOptionSink;)V
 	public static fun setEnableReplicaConsistencyCheck (Lmaryk/foundationdb/TransactionOptionSink;)V
+	public static fun setMaxGrvQueueDelay (Lmaryk/foundationdb/TransactionOptionSink;J)V
 	public static fun setReadAheadDisable (Lmaryk/foundationdb/TransactionOptionSink;)V
 	public static fun setTransactionLoggingEnable (Lmaryk/foundationdb/TransactionOptionSink;Ljava/lang/String;)V
 }
@@ -735,6 +651,7 @@ public final class maryk/foundationdb/TransactionOptions : maryk/foundationdb/Tr
 	public fun setInitializeNewDatabase ()V
 	public fun setLockAware ()V
 	public fun setLogTransaction ()V
+	public fun setMaxGrvQueueDelay (J)V
 	public fun setMaxRetryDelay (J)V
 	public fun setNextWriteNoWriteConflictRange ()V
 	public fun setPriorityBatch ()V
@@ -1038,17 +955,14 @@ public final class maryk/foundationdb/jvm/JvmInteropKt {
 	public static final fun asJavaEventKeeper (Lmaryk/foundationdb/EventKeeper;)Lcom/apple/foundationdb/EventKeeper;
 	public static final fun asJavaFDB (Lmaryk/foundationdb/FDB;)Lcom/apple/foundationdb/FDB;
 	public static final fun asJavaReadTransaction (Lmaryk/foundationdb/ReadTransaction;)Lcom/apple/foundationdb/ReadTransaction;
-	public static final fun asJavaTenant (Lmaryk/foundationdb/Tenant;)Lcom/apple/foundationdb/Tenant;
 	public static final fun asJavaTransaction (Lmaryk/foundationdb/Transaction;)Lcom/apple/foundationdb/Transaction;
 	public static final fun createTransaction (Lmaryk/foundationdb/Database;Ljava/util/concurrent/Executor;Lmaryk/foundationdb/EventKeeper;)Lmaryk/foundationdb/Transaction;
-	public static final fun createTransaction (Lmaryk/foundationdb/Tenant;Ljava/util/concurrent/Executor;)Lmaryk/foundationdb/Transaction;
 	public static synthetic fun createTransaction$default (Lmaryk/foundationdb/Database;Ljava/util/concurrent/Executor;Lmaryk/foundationdb/EventKeeper;ILjava/lang/Object;)Lmaryk/foundationdb/Transaction;
 	public static final fun disableShutdownHook (Lmaryk/foundationdb/FDB;)V
 	public static final fun enableDirectBufferQuery (Lmaryk/foundationdb/FDB;Z)V
 	public static final fun fromStream (Lmaryk/foundationdb/tuple/Tuple$Companion;Ljava/util/stream/Stream;)Lmaryk/foundationdb/tuple/Tuple;
 	public static final fun getExecutor (Lmaryk/foundationdb/Database;)Ljava/util/concurrent/Executor;
 	public static final fun getExecutor (Lmaryk/foundationdb/ReadTransaction;)Ljava/util/concurrent/Executor;
-	public static final fun getExecutor (Lmaryk/foundationdb/Tenant;)Ljava/util/concurrent/Executor;
 	public static final fun isDirectBufferQueriesEnabled (Lmaryk/foundationdb/FDB;)Z
 	public static final fun open (Lmaryk/foundationdb/FDB;Ljava/lang/String;Ljava/util/concurrent/Executor;Lmaryk/foundationdb/EventKeeper;)Lmaryk/foundationdb/Database;
 	public static final fun open (Lmaryk/foundationdb/FDB;Ljava/lang/String;Lmaryk/foundationdb/EventKeeper;)Lmaryk/foundationdb/Database;
@@ -1225,11 +1139,6 @@ public final class maryk/foundationdb/options/DatabaseOption$TransactionUsedDuri
 	public fun applyTo (Lmaryk/foundationdb/DatabaseOptionSink;)V
 }
 
-public final class maryk/foundationdb/options/DatabaseOption$UseConfigDatabase : maryk/foundationdb/options/DatabaseOption {
-	public static final field INSTANCE Lmaryk/foundationdb/options/DatabaseOption$UseConfigDatabase;
-	public fun applyTo (Lmaryk/foundationdb/DatabaseOptionSink;)V
-}
-
 public final class maryk/foundationdb/options/DatabaseOptionBuilder {
 	public fun <init> (Lmaryk/foundationdb/DatabaseOptionSink;Ljava/util/List;)V
 	public final fun datacenterId (Ljava/lang/String;)V
@@ -1250,7 +1159,6 @@ public final class maryk/foundationdb/options/DatabaseOptionBuilder {
 	public final fun transactionSizeLimit (J)V
 	public final fun transactionTimeout (J)V
 	public final fun transactionUsedDuringCommitProtectionDisable ()V
-	public final fun useConfigDatabase ()V
 }
 
 public final class maryk/foundationdb/options/DatabaseOptionHelpersKt {
@@ -1403,6 +1311,18 @@ public final class maryk/foundationdb/options/TransactionOption$LockAware : mary
 public final class maryk/foundationdb/options/TransactionOption$LogTransaction : maryk/foundationdb/options/TransactionOption {
 	public static final field INSTANCE Lmaryk/foundationdb/options/TransactionOption$LogTransaction;
 	public fun applyTo (Lmaryk/foundationdb/TransactionOptionSink;)V
+}
+
+public final class maryk/foundationdb/options/TransactionOption$MaxGrvQueueDelay : maryk/foundationdb/options/TransactionOption {
+	public fun <init> (J)V
+	public fun applyTo (Lmaryk/foundationdb/TransactionOptionSink;)V
+	public final fun component1 ()J
+	public final fun copy (J)Lmaryk/foundationdb/options/TransactionOption$MaxGrvQueueDelay;
+	public static synthetic fun copy$default (Lmaryk/foundationdb/options/TransactionOption$MaxGrvQueueDelay;JILjava/lang/Object;)Lmaryk/foundationdb/options/TransactionOption$MaxGrvQueueDelay;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMilliseconds ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class maryk/foundationdb/options/TransactionOption$MaxRetryDelay : maryk/foundationdb/options/TransactionOption {
@@ -1634,6 +1554,7 @@ public final class maryk/foundationdb/options/TransactionOptionBuilder {
 	public final fun initializeNewDatabase ()V
 	public final fun lockAware ()V
 	public final fun logTransaction ()V
+	public final fun maxGrvQueueDelay (J)V
 	public final fun maxRetryDelay (J)V
 	public final fun nextWriteNoWriteConflictRange ()V
 	public final fun priorityBatch ()V

@@ -5,7 +5,6 @@ import com.apple.foundationdb.ReadTransaction as JavaReadTransaction
 import com.apple.foundationdb.ReadTransactionContext as JavaReadContext
 import com.apple.foundationdb.Transaction as JavaTransaction
 import com.apple.foundationdb.TransactionContext as JavaTransactionContext
-import com.apple.foundationdb.Tenant as JavaTenant
 import com.apple.foundationdb.NetworkOptions as JavaNetworkOptions
 import com.apple.foundationdb.DatabaseOptions as JavaDatabaseOptions
 import com.apple.foundationdb.TransactionOptions as JavaTransactionOptions
@@ -30,19 +29,20 @@ class JavaCoreSignatureTest {
             JavaReadContext::class.java to ReadTransactionContext::class.java,
             JavaTransaction::class.java to Transaction::class.java,
             JavaTransactionContext::class.java to TransactionContext::class.java,
-            JavaTenant::class.java to Tenant::class.java,
             JavaKeySelector::class.java to KeySelector::class.java,
             JavaRange::class.java to Range::class.java,
             JavaStreamingMode::class.java to StreamingMode::class.java,
             JavaMutationType::class.java to MutationType::class.java,
             JavaTuple::class.java to Tuple::class.java,
             Function::class.java to Function1::class.java)
-        for (upstream in listOf(JavaDatabase::class.java, JavaReadTransaction::class.java, JavaTransaction::class.java, JavaTenant::class.java)) {
+        for (upstream in listOf(JavaDatabase::class.java, JavaReadTransaction::class.java, JavaTransaction::class.java)) {
             val wrapper = types.getValue(upstream)
             for (method in upstream.methods) {
                 if (method.name == "getExecutor" || method.parameterTypes.any { Executor::class.java.isAssignableFrom(it) }) continue
                 val parameters = method.parameterTypes.map { types[it] ?: it }.toTypedArray()
-                assertNotNull(wrapper.getMethod(method.name, *parameters), "${upstream.simpleName}.${method.name}")
+                // Kotlin getCommittedVersion already returns a primitive long on JVM.
+                val name = if (method.name == "getCommittedVersionAsPrimitive") "getCommittedVersion" else method.name
+                assertNotNull(wrapper.getMethod(name, *parameters), "${upstream.simpleName}.${method.name}")
             }
         }
     }

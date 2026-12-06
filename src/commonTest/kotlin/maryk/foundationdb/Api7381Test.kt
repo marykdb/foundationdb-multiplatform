@@ -4,7 +4,6 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import maryk.foundationdb.tuple.Tuple
 import kotlin.test.assertTrue
 
 class Api7381Test {
@@ -75,44 +74,4 @@ class Api7381Test {
             read.get(key("options")).await()
         }
     }
-    @Test
-    @Suppress("DEPRECATION")
-    fun tenantNameIdAndDirectTransactionsMatch() = harness.runAndReset {
-        val name = Tuple.from(namespace, "api-7381").pack()
-        val ownerKey = key("owner-db")
-        database.run { it.set(ownerKey, byteArrayOf(3)) }
-        TenantManagement.createTenant(database, name).await()
-        try {
-            val tenant = database.openTenant(name)
-            try {
-                assertContentEquals(name, tenant.getName())
-                val copy = tenant.getName()
-                copy[0] = (copy[0].toInt() xor 1).toByte()
-                assertContentEquals(name, tenant.getName())
-                assertTrue(tenant.getId().await() >= 0)
-                val transaction = tenant.createTransaction()
-                try {
-                    assertContentEquals(byteArrayOf(3), transaction.getDatabase().readSuspend { it.get(ownerKey).await() })
-                    transaction.set(byteArrayOf(1), byteArrayOf(2))
-                    transaction.commit().await()
-                } finally { transaction.close() }
-                assertContentEquals(byteArrayOf(2), tenant.readSuspend { it.get(byteArrayOf(1)).await() })
-            } finally {
-                try { tenant.run { it.clear(byteArrayOf(), byteArrayOf(0xff.toByte())) } }
-                finally { tenant.close() }
-            }
-        } finally { TenantManagement.deleteTenant(database, name).await() }
-    }
-
-    @Test
-    @OptIn(ExperimentalBlobGranules::class)
-    fun emptyBlobRangeQueriesMatchAcrossClients() = harness.runAndReset {
-        val range = Range.startsWith(prefixBytes("no-blob-ranges"))
-        assertTrue(database.listBlobbifiedRanges(range, 10).await().isEmpty())
-        database.readSuspend { transaction ->
-            transaction.options().setTimeout(5_000)
-            assertTrue(transaction.getBlobGranuleRanges(range, 10).await().isEmpty())
-        }
-    }
-
 }

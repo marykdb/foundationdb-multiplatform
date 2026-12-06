@@ -4,14 +4,13 @@ package maryk.foundationdb
 
 import kotlin.time.TimeSource
 
-import foundationdb.c.fdb_transaction_get_blob_granule_ranges
-
 import foundationdb.c.FDBKey
 import foundationdb.c.fdb_future_get_key_array
 import foundationdb.c.fdb_future_get_key
 import foundationdb.c.fdb_transaction_get_key
 import foundationdb.c.fdb_transaction_get_estimated_range_size_bytes
 import foundationdb.c.fdb_transaction_get_range_split_points
+import foundationdb.c.fdb_transaction_get_range_split_points_with_limit
 
 import foundationdb.c.FDBKeySelector
 import foundationdb.c.FDBKeyValue
@@ -389,12 +388,22 @@ actual open class ReadTransaction internal constructor(
         }
     }
 
-    actual open fun getRangeSplitPoints(range: Range, chunkSize: Long): FdbFuture<List<ByteArray>> {
+    actual open fun getRangeSplitPoints(range: Range, chunkSize: Long): FdbFuture<List<ByteArray>> =
+        rangeSplitPoints(range, chunkSize, limit = null)
+
+    actual fun getRangeSplitPoints(range: Range, chunkSize: Long, limit: Int): FdbFuture<List<ByteArray>> =
+        rangeSplitPoints(range, chunkSize, limit)
+
+    private fun rangeSplitPoints(range: Range, chunkSize: Long, limit: Int?): FdbFuture<List<ByteArray>> {
         require(chunkSize > 0)
         val future = handle.usePointerForFuture { transaction ->
             range.begin.withPointer { begin, beginSize ->
                 range.end.withPointer { end, endSize ->
-                    fdb_transaction_get_range_split_points(transaction, begin, beginSize, end, endSize, chunkSize)
+                    if (limit == null) {
+                        fdb_transaction_get_range_split_points(transaction, begin, beginSize, end, endSize, chunkSize)
+                    } else {
+                        fdb_transaction_get_range_split_points_with_limit(transaction, begin, beginSize, end, endSize, chunkSize, limit)
+                    }
                 }
             }
         } ?: error("Missing split-point future")
@@ -404,18 +413,9 @@ actual open class ReadTransaction internal constructor(
             checkError(fdb_future_get_key_array(native, keys.ptr, count.ptr))
             List(count.value) { index ->
                 val key = keys.value!![index]
-                key.key!!.readBytes(key.key_length)
+                if (key.key_length == 0) byteArrayOf() else key.key!!.readBytes(key.key_length)
             }
         }
-    }
-
-
-    @ExperimentalBlobGranules
-    actual fun getBlobGranuleRanges(range: Range, rowLimit: Int): FdbFuture<List<Range>> {
-        val future = handle.usePointerForFuture { transaction -> range.begin.withPointer { begin, beginSize ->
-            range.end.withPointer { end, endSize -> fdb_transaction_get_blob_granule_ranges(transaction, begin, beginSize, end, endSize, rowLimit) }
-        } }
-        return nativeRangesFuture(future, handle::releaseFutureUse)
     }
 
 
@@ -423,8 +423,8 @@ actual open class ReadTransaction internal constructor(
     actual fun getMappedRange(begin: KeySelector, end: KeySelector, mapper: ByteArray, limit: Int): AsyncIterable<MappedKeyValue> = getMappedRange(begin, end, mapper, limit, false)
     actual fun getEstimatedRangeSizeBytes(begin: ByteArray, end: ByteArray): FdbFuture<Long> = getEstimatedRangeSizeBytes(Range(begin, end))
     actual fun getRangeSplitPoints(begin: ByteArray, end: ByteArray, chunkSize: Long): FdbFuture<List<ByteArray>> = getRangeSplitPoints(Range(begin, end), chunkSize)
-    @ExperimentalBlobGranules
-    actual fun getBlobGranuleRanges(begin: ByteArray, end: ByteArray, rowLimit: Int): FdbFuture<List<Range>> = getBlobGranuleRanges(Range(begin, end), rowLimit)
+    actual fun getRangeSplitPoints(begin: ByteArray, end: ByteArray, chunkSize: Long, limit: Int): FdbFuture<List<ByteArray>> =
+        getRangeSplitPoints(Range(begin, end), chunkSize, limit)
     actual companion object {
         actual val ROW_LIMIT_UNLIMITED: Int = 0
     }

@@ -48,6 +48,10 @@ interface TransactionOptionSink {
     fun setExpensiveClearCostEstimationEnable()
     fun setBypassUnreadable()
     fun setUseGrvCache()
+    /** Sets the maximum estimated delay from GRV proxy throttling in milliseconds (0 through [Int.MAX_VALUE]). */
+    fun setMaxGrvQueueDelay(milliseconds: Long) {
+        throw UnsupportedOperationException("setMaxGrvQueueDelay is not implemented by this option sink")
+    }
     fun setAuthorizationToken(value: String)
     fun setEnableReplicaConsistencyCheck() {
         throw UnsupportedOperationException("Replica consistency checking is not implemented by this option sink")
@@ -115,6 +119,7 @@ expect class TransactionOptions : TransactionOptionSink {
     override fun setExpensiveClearCostEstimationEnable()
     override fun setBypassUnreadable()
     override fun setUseGrvCache()
+    override fun setMaxGrvQueueDelay(milliseconds: Long)
     override fun setAuthorizationToken(value: String)
     override fun setDurabilityDatacenter()
     override fun setDurabilityRisky()

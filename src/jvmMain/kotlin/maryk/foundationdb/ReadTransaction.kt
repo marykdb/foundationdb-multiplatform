@@ -194,19 +194,19 @@ actual open class ReadTransaction internal constructor(
         return delegate.getRangeSplitPoints(range.delegate, chunkSize).mapToFdbFuture { result -> result.keys.map { it.copyOf() } }
     }
 
-    @ExperimentalBlobGranules
-    actual fun getBlobGranuleRanges(range: Range, rowLimit: Int): FdbFuture<List<Range>> =
-        delegate.getBlobGranuleRanges(range.begin, range.end, rowLimit).mapToFdbFuture { result ->
-            result.keyRanges.map { Range(it.begin.copyOf(), it.end.copyOf()) }
+    actual fun getRangeSplitPoints(range: Range, chunkSize: Long, limit: Int): FdbFuture<List<ByteArray>> {
+        require(chunkSize > 0)
+        return delegate.getRangeSplitPoints(range.delegate, chunkSize, limit).mapToFdbFuture { result ->
+            result.keys.map { it.copyOf() }
         }
-
+    }
 
     actual fun getRange(begin: KeySelector, end: KeySelector, limit: Int): AsyncIterable<KeyValue> = getRange(begin, end, limit, false)
     actual fun getMappedRange(begin: KeySelector, end: KeySelector, mapper: ByteArray, limit: Int): AsyncIterable<MappedKeyValue> = getMappedRange(begin, end, mapper, limit, false)
     actual fun getEstimatedRangeSizeBytes(begin: ByteArray, end: ByteArray): FdbFuture<Long> = getEstimatedRangeSizeBytes(Range(begin, end))
     actual fun getRangeSplitPoints(begin: ByteArray, end: ByteArray, chunkSize: Long): FdbFuture<List<ByteArray>> = getRangeSplitPoints(Range(begin, end), chunkSize)
-    @ExperimentalBlobGranules
-    actual fun getBlobGranuleRanges(begin: ByteArray, end: ByteArray, rowLimit: Int): FdbFuture<List<Range>> = getBlobGranuleRanges(Range(begin, end), rowLimit)
+    actual fun getRangeSplitPoints(begin: ByteArray, end: ByteArray, chunkSize: Long, limit: Int): FdbFuture<List<ByteArray>> =
+        getRangeSplitPoints(Range(begin, end), chunkSize, limit)
     actual companion object {
         actual val ROW_LIMIT_UNLIMITED: Int = com.apple.foundationdb.ReadTransaction.ROW_LIMIT_UNLIMITED
     }

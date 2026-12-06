@@ -6,7 +6,7 @@ Kotlin Multiplatform bindings for [FoundationDB](https://apple.github.io/foundat
 Apple-provided Java and C client libraries so the same typed API surface (transactions, futures, options, tuple utilities,
 etc.) can be used from JVM code as well as native Apple/Linux binaries.
 
-The repository tracks FoundationDB **7.4.10** with `ApiVersion.LATEST` set to **740**. It is meant for application developers that want:
+The repository tracks FoundationDB **8.0.1** with `ApiVersion.LATEST` set to **800**. It is meant for application developers that want:
 
 - A single, coroutine-friendly API surface shared between JVM and Kotlin/Native targets.
 - Typed transaction, option, range, tuple and directory APIs on JVM and Native.
@@ -25,11 +25,10 @@ Native artifacts built from this checkout require Kotlin 2.5.0 or later.
 
 ## Getting started
 
-The artifacts are published to Maven Central under `io.maryk.foundationdb:foundationdb-multiplatform`.
-This binding uses the upstream [FoundationDB 7.4.10 pre-release](https://github.com/apple/foundationdb/releases/tag/7.4.10).
-Updating the client dependency is separate from upgrading a server. Before upgrading a cluster that uses the
-RocksDB storage engine, check the upstream rollback matrix. FoundationDB 7.4.9 and 7.4.8 cannot open the
-7.4.10 RocksDB format.
+Published versions are available on Maven Central under `io.maryk.foundationdb:foundationdb-multiplatform`.
+This binding uses [FoundationDB 8.0.1](https://github.com/apple/foundationdb/releases/tag/8.0.1).
+FoundationDB 8 removes tenants, blob granules and the experimental configuration database. Review the
+[8.0 upgrade notes](https://apple.github.io/foundationdb/release-notes/release-notes-800.html) before upgrading an existing cluster.
 Add the dependency to any source set that should talk to FoundationDB:
 
 ```kotlin
@@ -37,7 +36,7 @@ kotlin {
     sourceSets {
         val commonMain by getting {
             dependencies {
-                implementation("io.maryk.foundationdb:foundationdb-multiplatform:7.4.10")
+                implementation("io.maryk.foundationdb:foundationdb-multiplatform:8.0.1")
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
             }
         }

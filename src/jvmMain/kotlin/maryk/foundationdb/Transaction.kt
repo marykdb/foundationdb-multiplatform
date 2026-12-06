@@ -139,7 +139,7 @@ actual class Transaction internal constructor(
     }
 
     actual fun clearRangeStartsWith(prefix: ByteArray) = delegate.clearRangeStartsWith(prefix)
-    actual fun getCommittedVersion(): Long = delegate.committedVersion
+    actual fun getCommittedVersion(): Long = delegate.getCommittedVersionAsPrimitive()
     actual fun getVersionstamp(): FdbFuture<ByteArray> = delegate.versionstamp.toFdbFuture()
 
     actual override fun <T> run(block: (Transaction) -> T): T {

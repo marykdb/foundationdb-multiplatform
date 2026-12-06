@@ -70,10 +70,6 @@ sealed interface DatabaseOption {
         override fun applyTo(sink: DatabaseOptionSink) = sink.setTransactionReportConflictingKeys()
     }
 
-    object UseConfigDatabase : DatabaseOption {
-        override fun applyTo(sink: DatabaseOptionSink) = sink.setUseConfigDatabase()
-    }
-
     data class TestCausalReadRisky(val value: Long) : DatabaseOption {
         override fun applyTo(sink: DatabaseOptionSink) = sink.setTestCausalReadRisky(value)
     }
@@ -124,7 +120,6 @@ class DatabaseOptionBuilder @PublishedApi internal constructor(
     fun transactionBypassUnreadable() = add(DatabaseOption.TransactionBypassUnreadable)
     fun transactionUsedDuringCommitProtectionDisable() = add(DatabaseOption.TransactionUsedDuringCommitProtectionDisable)
     fun transactionReportConflictingKeys() = add(DatabaseOption.TransactionReportConflictingKeys)
-    fun useConfigDatabase() = add(DatabaseOption.UseConfigDatabase)
     fun testCausalReadRisky(value: Long) = add(DatabaseOption.TestCausalReadRisky(value))
     fun transactionIncludePortInAddress() = add(DatabaseOption.TransactionIncludePortInAddress)
 }

@@ -120,7 +120,7 @@ val foundationDbTestLease = gradle.sharedServices.registerIfAbsent("foundationDb
 }
 val foundationDbVersion = providers.fileContents(layout.projectDirectory.file("foundationdb/version.txt")).asText.get().trim()
 val foundationDbNativeDir = layout.buildDirectory.dir("foundationdb")
-val foundationDbApiVersion = 740
+val foundationDbApiVersion = 800
 
 group = "io.maryk.foundationdb"
 version = foundationDbVersion

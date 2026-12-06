@@ -24,7 +24,6 @@ class DatabaseOptionSealedTest {
             DatabaseOption.TransactionBypassUnreadable,
             DatabaseOption.TransactionUsedDuringCommitProtectionDisable,
             DatabaseOption.TransactionReportConflictingKeys,
-            DatabaseOption.UseConfigDatabase,
             DatabaseOption.TestCausalReadRisky(9)
         ).forEach { it.applyTo(sink) }
 

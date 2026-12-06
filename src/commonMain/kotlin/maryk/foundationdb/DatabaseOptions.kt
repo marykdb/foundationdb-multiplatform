@@ -17,7 +17,6 @@ interface DatabaseOptionSink {
     fun setTransactionBypassUnreadable()
     fun setTransactionUsedDuringCommitProtectionDisable()
     fun setTransactionReportConflictingKeys()
-    fun setUseConfigDatabase()
     fun setTestCausalReadRisky(value: Long)
     @Deprecated("Deprecated upstream; retained for FoundationDB API compatibility.")
     fun setTransactionIncludePortInAddress() { throw UnsupportedOperationException("setTransactionIncludePortInAddress is not implemented by this option sink") }
@@ -42,7 +41,6 @@ expect class DatabaseOptions : DatabaseOptionSink {
     override fun setTransactionBypassUnreadable()
     override fun setTransactionUsedDuringCommitProtectionDisable()
     override fun setTransactionReportConflictingKeys()
-    override fun setUseConfigDatabase()
     override fun setTestCausalReadRisky(value: Long)
     @Deprecated("Deprecated upstream; retained for FoundationDB API compatibility.")
     override fun setTransactionIncludePortInAddress()

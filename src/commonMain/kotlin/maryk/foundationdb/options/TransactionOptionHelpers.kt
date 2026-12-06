@@ -48,6 +48,9 @@ sealed interface TransactionOption {
     object ExpensiveClearCostEstimationEnable : TransactionOption { override fun applyTo(sink: TransactionOptionSink) = sink.setExpensiveClearCostEstimationEnable() }
     object BypassUnreadable : TransactionOption { override fun applyTo(sink: TransactionOptionSink) = sink.setBypassUnreadable() }
     object UseGrvCache : TransactionOption { override fun applyTo(sink: TransactionOptionSink) = sink.setUseGrvCache() }
+    data class MaxGrvQueueDelay(val milliseconds: Long) : TransactionOption {
+        override fun applyTo(sink: TransactionOptionSink) = sink.setMaxGrvQueueDelay(milliseconds)
+    }
     data class AuthorizationToken(val value: String) : TransactionOption { override fun applyTo(sink: TransactionOptionSink) = sink.setAuthorizationToken(value) }
     object EnableReplicaConsistencyCheck : TransactionOption {
         override fun applyTo(sink: TransactionOptionSink) = sink.setEnableReplicaConsistencyCheck()
@@ -133,6 +136,7 @@ class TransactionOptionBuilder @PublishedApi internal constructor(
     fun expensiveClearCostEstimationEnable() = add(TransactionOption.ExpensiveClearCostEstimationEnable)
     fun bypassUnreadable() = add(TransactionOption.BypassUnreadable)
     fun useGrvCache() = add(TransactionOption.UseGrvCache)
+    fun maxGrvQueueDelay(milliseconds: Long) = add(TransactionOption.MaxGrvQueueDelay(milliseconds))
     fun authorizationToken(value: String) = add(TransactionOption.AuthorizationToken(value))
     fun enableReplicaConsistencyCheck() = add(TransactionOption.EnableReplicaConsistencyCheck)
     fun consistencyCheckRequiredReplicas(replicas: Long) = add(TransactionOption.ConsistencyCheckRequiredReplicas(replicas))
