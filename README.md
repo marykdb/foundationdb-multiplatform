@@ -26,11 +26,10 @@ Native artifacts built from this checkout require Kotlin 2.5.0 or later.
 ## Getting started
 
 The artifacts are published to Maven Central under `io.maryk.foundationdb:foundationdb-multiplatform`.
-The [7.4.10 pre-release](https://github.com/apple/foundationdb/releases/tag/7.4.10)
-is used by the `7.4.10-SNAPSHOT` development build. This client update is separate from a server upgrade.
-If your cluster uses FoundationDB’s RocksDB storage engine, read the upstream rollback matrix before upgrading
-the server: the 7.4.10 RocksDB format cannot be opened by 7.4.9 or 7.4.8. The example below uses the published
-7.3 binding release.
+This binding uses the upstream [FoundationDB 7.4.10 pre-release](https://github.com/apple/foundationdb/releases/tag/7.4.10).
+Updating the client dependency is separate from upgrading a server. Before upgrading a cluster that uses the
+RocksDB storage engine, check the upstream rollback matrix. FoundationDB 7.4.9 and 7.4.8 cannot open the
+7.4.10 RocksDB format.
 Add the dependency to any source set that should talk to FoundationDB:
 
 ```kotlin
@@ -38,7 +37,7 @@ kotlin {
     sourceSets {
         val commonMain by getting {
             dependencies {
-                implementation("io.maryk.foundationdb:foundationdb-multiplatform:7.3.81.1")
+                implementation("io.maryk.foundationdb:foundationdb-multiplatform:7.4.10")
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
             }
         }

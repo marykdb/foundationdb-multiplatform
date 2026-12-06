@@ -123,7 +123,7 @@ val foundationDbNativeDir = layout.buildDirectory.dir("foundationdb")
 val foundationDbApiVersion = 740
 
 group = "io.maryk.foundationdb"
-version = "$foundationDbVersion-SNAPSHOT"
+version = foundationDbVersion
 
 extensions.extraProperties["foundationDbVersion"] = foundationDbVersion
 extensions.extraProperties["foundationDbNativeDir"] = foundationDbNativeDir
